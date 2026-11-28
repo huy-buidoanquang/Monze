@@ -98,7 +98,8 @@ public sealed partial class SimWireCatalogTests
         ["ChannelDeleted"] = nameof(SimPushKind.ChannelDeletedEvent),
         ["Connected"] = Socket,
         ["Disconnected"] = Socket,
-        ["Reconnecting"] = Socket
+        ["Reconnecting"] = Socket,
+        ["Log"] = Socket
     };
 
     [Fact]

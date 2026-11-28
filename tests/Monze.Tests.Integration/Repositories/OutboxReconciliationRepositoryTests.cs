@@ -184,6 +184,14 @@ public sealed class OutboxReconciliationRepositoryTests
         await repository.PurgeObservedMessagesAsync(DateTimeOffset.UtcNow.AddDays(-1), CancellationToken.None);
         Assert.Equal(0, await db.CountAsync("SELECT count(*) FROM outbox_observed_message WHERE message_id = 9001;"));
         Assert.Equal(1, await db.CountAsync("SELECT count(*) FROM outbox_observed_message WHERE message_id = 9002;"));
+
+        await repository.RecordObservedMessageAsync(0, channelId, 9004, "{\"t\":\"x\"}", baseUnix, CancellationToken.None);
+        await repository.RecordObservedMessageAsync(Clan, 0, 9004, "{\"t\":\"x\"}", baseUnix, CancellationToken.None);
+        await repository.RecordObservedMessageAsync(Clan, channelId, 0, "{\"t\":\"x\"}", baseUnix, CancellationToken.None);
+        await repository.RecordObservedMessageAsync(Clan, channelId, 9004, string.Empty, baseUnix, CancellationToken.None);
+        Assert.Empty(await repository.FindObservedMessagesAsync(0, channelId, baseUnix, "{\"t\":\"hello\"}", CancellationToken.None));
+        Assert.Empty(await repository.FindObservedMessagesAsync(Clan, 0, baseUnix, "{\"t\":\"hello\"}", CancellationToken.None));
+        Assert.Empty(await repository.FindObservedMessagesAsync(Clan, channelId, baseUnix, string.Empty, CancellationToken.None));
     }
 
     private static async Task<long> InsertAsync(AuditedDatabase db, string key)

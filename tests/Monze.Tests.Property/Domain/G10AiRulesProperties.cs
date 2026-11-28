@@ -8,11 +8,9 @@ namespace Monze.Tests.Property.Domain;
 
 /// <summary>
 /// G10: AI rules. AiBudget consumes only positive requests that fit the
-/// daily cap; AiReplyWindow accepts a replied message only inside the window
-/// and keeps bot output and later commands out of the conversation.
-/// Known gap CAND-07: AiBudget adds in int, so usedToday + requested can
-/// overflow and pass the cap. Production budgets are enforced in SQL
-/// (ai_usage) and AiBudget has no production caller.
+/// daily cap without int overflow (CAND-07); AiReplyWindow accepts a replied
+/// message only inside the window and keeps bot output and later commands out
+/// of the conversation.
 /// </summary>
 public sealed class G10AiRulesProperties
 {
@@ -45,21 +43,13 @@ public sealed class G10AiRulesProperties
                 };
                 var input = $"used={used} requested={requested} cap={cap}";
                 var correct = actual == expected && nextOk;
-                if (overflow)
-                {
-                    return correct
-                        ? PropertyResult.Pass(input, tags, "CAND-07")
-                        : PropertyResult.Known("CAND-07", input, tags, $"expected {(expected ? "consume" : "reject")}, got {(actual ? "consume" : "reject")} next={next}");
-                }
-
                 return PropertyResult.Check(correct, input, tags, () => $"expected {(expected ? "consume" : "reject")}, got {(actual ? "consume" : "reject")} next={next}");
             },
             iterations: 50_000,
             declare: static ledger => ledger
                 .Dimension("expected", "consume", "reject")
                 .Dimension("overflow", "yes", "no")
-                .Infeasible("expected", "consume", "overflow", "yes"),
-            knownDefects: ["CAND-07"]);
+                .Infeasible("expected", "consume", "overflow", "yes"));
     }
 
     [Fact]

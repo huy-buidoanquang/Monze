@@ -131,7 +131,8 @@ The retained product surface is meeting, welcome, AI, setup, role, and shared in
 
 ## SDK and workspace boundaries
 
-- Keep the current published package set synchronized at version `1.6.2`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis`, and `Mezon.Net.Sdk.Caching.Sqlite`, with `packages.lock.json` committed and consistent.
+- Keep the current published package set synchronized at version `1.12.0`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis`, and `Mezon.Net.Sdk.Caching.Sqlite`, with `packages.lock.json` committed and consistent.
+- Never call bot-blocked Mezon APIs (`ListChannelMessagesAsync`, `ListClanUsersAsync`, etc.; F-122). Rely on realtime events, `clan_user_profile` local roster, `outbox_observed_message`, and `SqliteMessageStore`.
 - Treat `Mezon.Net`, `mezon-api`, `mezon-proto-server`, `mezon`, `mezon-desktop`, `Mezube`, and `pm-assistant-bot` as contract references unless the user explicitly authorizes changes there.
 - Never hand-edit generated protobuf, OpenAPI, or other generated bindings. Change the canonical source and regenerate in its owning repository.
 - For SDK limitations, create a handoff with the exact path, contract evidence, reproduction, test, and publish condition. Do not silently work around an authorization or ownership flaw with a less secure fallback.

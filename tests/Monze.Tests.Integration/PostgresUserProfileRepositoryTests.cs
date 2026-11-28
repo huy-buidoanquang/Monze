@@ -114,6 +114,24 @@ public sealed class PostgresUserProfileRepositoryTests
 
             await repository.UpsertAsync(clanId, humanId, "Human Nick", "Human Display", "human_user", "https://cdn.example/human.png", CancellationToken.None);
             Assert.True(await repository.IsActiveMemberAsync(clanId, humanId, CancellationToken.None));
+
+            await repository.UpsertAsync(0, humanId, null, null, null, null, CancellationToken.None);
+            await repository.UpsertAsync(clanId, 0, null, null, null, null, CancellationToken.None);
+            Assert.Null(await repository.GetByIdAsync(0, humanId, CancellationToken.None));
+            Assert.Null(await repository.GetByIdAsync(clanId, 0, CancellationToken.None));
+            await repository.RecordMemberJoinedAsync(0, humanId, false, null, null, null, null, joinedAt, CancellationToken.None);
+            await repository.RecordMemberJoinedAsync(clanId, 0, false, null, null, null, null, joinedAt, CancellationToken.None);
+            await repository.RecordMembersLeftAsync(0, [humanId], joinedAt, CancellationToken.None);
+            await repository.RecordMembersLeftAsync(clanId, [], joinedAt, CancellationToken.None);
+            Assert.False(await repository.IsActiveMemberAsync(0, humanId, CancellationToken.None));
+            Assert.False(await repository.IsActiveMemberAsync(clanId, 0, CancellationToken.None));
+            Assert.Null(await repository.FindByHandleAsync(0, "human_user", CancellationToken.None));
+            Assert.Null(await repository.FindByHandleAsync(clanId, "   @", CancellationToken.None));
+            Assert.Null(await repository.FindByHandleAsync(clanId, null!, CancellationToken.None));
+            Assert.Empty(await repository.ListByHandlesAsync(0, ["human_user"], CancellationToken.None));
+            Assert.Empty(await repository.ListByHandlesAsync(clanId, [], CancellationToken.None));
+            Assert.Empty(await repository.ListByHandlesAsync(clanId, [" ", "@", null!], CancellationToken.None));
+            Assert.Empty(await repository.ListActiveMembersWithJoinTimeAsync(0, CancellationToken.None));
         }
         finally
         {

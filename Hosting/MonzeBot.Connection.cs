@@ -244,8 +244,48 @@ public sealed partial class MonzeBot
         _voiceClanByChannel.Clear();
         _voiceSnapshots.InvalidateAll();
         MonzeMetrics.SocketDisconnects.Add(1);
-        _logger.LogWarning(exception, "Mezon socket disconnected; live voice occupancy was invalidated.");
+        if (_runtimeToken.IsCancellationRequested || exception is OperationCanceledException)
+        {
+            _logger.LogInformation("Mezon socket disconnected during shutdown.");
+        }
+        else
+        {
+            _logger.LogWarning(exception, "Mezon socket disconnected; live voice occupancy was invalidated.");
+        }
+
         return EnqueueMeetingContextResetAsync();
+    }
+
+    private Task OnClientLogAsync(Mezon.Net.Logging.LogMessage log)
+    {
+        var level = (_runtimeToken.IsCancellationRequested || log.Exception is OperationCanceledException)
+            ? LogLevel.Debug
+            : log.Level switch
+            {
+                Mezon.Net.Logging.LogLevel.Critical or Mezon.Net.Logging.LogLevel.Error or Mezon.Net.Logging.LogLevel.Warning => LogLevel.Warning,
+                Mezon.Net.Logging.LogLevel.Information => LogLevel.Debug,
+                _ => LogLevel.Trace
+            };
+        if (!_logger.IsEnabled(level))
+        {
+            return Task.CompletedTask;
+        }
+
+        var message = log.Message ?? string.Empty;
+        var token = _configuration["Mezon:Token"];
+        if (!string.IsNullOrEmpty(token) && message.Contains(token, StringComparison.Ordinal))
+        {
+            message = message.Replace(token, "[redacted]", StringComparison.Ordinal);
+        }
+
+        _logger.Log(
+            level,
+            "Mezon SDK [{SdkSource}] ({SdkLevel}): {SdkMessage}{SdkException}",
+            log.Source,
+            log.Level,
+            message,
+            log.Exception is null ? string.Empty : $" [{log.Exception.GetType().Name}]");
+        return Task.CompletedTask;
     }
 
     private Task OnClientReconnectingAsync(Exception exception)

@@ -4,11 +4,16 @@ The test campaign (`scripts/run-test-campaign.ps1`, registry
 `tests/traceability/expected-gaps.json`) found defects that Monze cannot close
 on its own. Each entry names the upstream source, the evidence, the Monze test
 that reproduces it, what Monze does in the meantime and when the Monze side can
-change. Sources were read at Mezon.Net tag `v1.6.2` (the package Monze uses),
-mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
+change. Original sources were read at Mezon.Net `v1.6.2` / `v1.7.0`, mezon-api
+`bcc6e172` and the mezon-proto-server working tree of 2026-10-09; status notes
+below reflect the `Mezon.Net 1.12.0` + upstream `mezon-api` fix branches prepared
+on 2026-11-29.
 
 ## 1. Button click actor is client-supplied (CAND-19, P0, mezon-api)
 
+- **Status:** `mezon-api` fix branch `fix/button-click-actor-id` prepared and verified
+  with Go unit test `TestMessageButtonClickOverwritesForgedUserIDFromSession`; awaiting
+  upstream PR merge, server deployment, and follow-up SDK actor-trust flip.
 - **Source:** `mezon-api/server/api_interactive_message.go:10-23`.
   `MessageButtonClick` forwards the client's `MessageButtonClicked` unchanged,
   `user_id` included. `DropdownBoxSelected` (lines 25-45) replaces `user_id`
@@ -21,38 +26,41 @@ mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
   - `tests/Monze.Tests.E2E/Areas/ForgedActorTests.cs`
   - `PrivateInteractionDecisionTableTests` (G32, row "R2 message binding, owner id forged")
 - **Upstream fix:** set `UserId` from `ctx.UserValue(ctxUserIDKey{})` as the
-  dropdown handler does.
-- **Mezon.Net side:** commit `6f267e7` (tag `v1.7.0`, which Monze uses) marks
-  button actors as client-supplied, so `RequireServerAuthenticatedActor()`
-  rejects them. Once the server overwrites the id, a release can mark them
-  server-authenticated again.
-- **Monze on 1.7.0 (2026-10-16):** by the user's decision, private buttons no
+  dropdown handler does (implemented on `fix/button-click-actor-id`).
+- **Mezon.Net side:** `v1.7.0`–`v1.12.0` mark button actors as client-supplied, so
+  `RequireServerAuthenticatedActor()` rejects them. Once the server fix is deployed,
+  a follow-up SDK release can mark them server-authenticated again.
+- **Monze on `1.7.0`–`1.12.0`:** by the user's decision, private buttons no
   longer require a server-authenticated actor. The message binding above is the
-  only check, as it effectively was on 1.6.2.
-- **Monze change after the server fix and a release that restores trust:**
+  only check, as it effectively was on `1.6.2`.
+- **Monze change after the server fix is deployed and a release restores trust:**
   require a server-authenticated actor for every state-changing click, and flip
   the CAND-19 expectation in G32.
 
 ## 2. Clan discovery returns at most 100 clans (DEF-06, mezon-api)
 
+- **Status:** `mezon-api` keyset pagination fix branch `fix/list-clan-descs-pagination`
+  prepared (honors `limit`, `ORDER BY id ASC`, integer-ID `cursor`, no proto/cache
+  schema changes) and verified with 3 Go unit tests; Monze `RefreshClansAsync` now
+  paginates across pages using the last clan ID as cursor (`SupportsClanPagination`
+  E2E test passes). Remains `open` in `expected-gaps.json` until `mezon-api` merges
+  and deploys the pagination fix.
 - **Source:**
   - `mezon-api/server/core_clan_desc.go:48-67`: `ClanDescsList` ignores
     `limit` and `cursor` from `ListClanDescRequest`, and appends `LIMIT 100`
     without `ORDER BY`, so the subset is not deterministic.
   - `server/api_clan_desc.go:38-55`: the result is cached per user regardless
-    of the request.
-  - `ClanDescList` has no next-cursor field.
-- **Impact:** a bot in more than 100 clans never discovers the rest. Monze now
-  registers every clan the list does contain (it used to register none of a
-  capped list) and logs a warning when the list hits the cap. Clans that are
-  already registered are rejoined at start-up whatever discovery returns.
+    of the request (fixed on `fix/list-clan-descs-pagination` by skipping the single-page
+    user cache when a non-empty `cursor` or non-default `limit` is passed).
+  - `ClanDescList` has no next-cursor field (keyset pagination uses the last returned
+    clan ID as the next request's `cursor`, avoiding a `mezon-protocol` change).
+- **Impact:** against an unpatched server, a bot in more than 100 clans never
+  discovers the rest. Monze registers every clan returned, loops until a partial or
+  non-advancing page is returned, and logs a warning if the server repeats page 1.
+  Clans already registered are rejoined at start-up whatever discovery returns.
 - **Reproduction:**
-  - `tests/Monze.Tests.E2E/Workflows/ScaleDefectWorkflowTests.cs` `A_bot_in_150_clans_registers_the_100_listed_and_never_sees_50_DEF_06`
+  - `tests/Monze.Tests.E2E/Workflows/ScaleDefectWorkflowTests.cs` (`A_bot_in_150_clans_registers_the_100_listed_and_never_sees_50_DEF_06` for unpatched server; `A_bot_in_150_clans_discovers_all_clans_when_server_paginates` for patched server)
   - capacity `BP-8-DEF06`
-- **Upstream fix:** order by clan id and honour `limit` and `cursor`. Return
-  the next cursor (a new `ClanDescList` field) and include the cursor in the
-  cache key.
-- **Monze change after release:** read every page in `RefreshClansAsync`.
 
 ## 3. Bot send rate versus the documented workload (DEF-13, platform)
 
@@ -86,11 +94,16 @@ mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
 
 ## 4. Agent SSE: no idle detection, no Last-Event-ID (DEF-08, Mezon.Net)
 
-- **Source:** `src/Mezon.Net.Sdk/Agent/AgentSseManager.cs`.
-  - `ReadOnceAsync` reads on an `HttpClient` with `Timeout.InfiniteTimeSpan`
+- **Status:** implemented in `Mezon.Net 1.12.0` (`AgentSseManager` now supports
+  keepalive-derived `IdleTimeout` and `Last-Event-ID` on reconnect). Monze still
+  retains `Infrastructure/Agent/AgentEventStream.cs` because Monze also persists
+  the cursor across process restarts; migrating back to `ConnectAgentSseAsync` is
+  optional once `1.12.0` is verified against the live Agent server.
+- **Source (historical `1.6.2`):** `src/Mezon.Net.Sdk/Agent/AgentSseManager.cs`.
+  - `ReadOnceAsync` read on an `HttpClient` with `Timeout.InfiniteTimeSpan`
     and no idle timeout.
-  - The request never carries `Last-Event-ID`.
-  - `MezonClient.ConnectAgentSseAsync` gives no way to supply an HttpClient.
+  - The request never carried `Last-Event-ID`.
+  - `MezonClient.ConnectAgentSseAsync` gave no way to supply an HttpClient.
 - **Impact:** a half-open stream loses every Agent event until a restart.
 - **Monze behaviour:** Monze runs its own `AgentSseManager` on its own
   `HttpClient` (`Infrastructure/Agent/AgentEventStream.cs`).
@@ -105,15 +118,10 @@ mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
   - its keepalive interval;
   - whether it writes `id:` fields and resumes after `Last-Event-ID`.
   The 2026-10-01 probe saw `connected` and then `disconnect`.
-- **Upstream fix:** an idle timeout derived from keepalives and Last-Event-ID
-  resume in `AgentSseManager`, or an `HttpClient` hook on
-  `ConnectAgentSseAsync`.
-- **Monze change after release:** return to `ConnectAgentSseAsync` once the
-  SDK behaves the same.
 
 ## 5. SQLite write pump stops after one failed batch (CAND-18, Mezon.Net)
 
-- **Status:** fixed in Mezon.Net 1.7.0 (commit `d4d58ce`), which Monze uses. A
+- **Status:** fixed in Mezon.Net 1.7.0 (commit `d4d58ce`) and retained in `1.12.0`. A
   failed batch is rolled back, the pump keeps running and the next `FlushAsync`
   reports the failure once. `SqliteMessageStoreFaultTests` now asserts that, and
   `MonzeBot.CloseMessageStoreAsync` logs the reported failure and still closes
@@ -134,6 +142,10 @@ mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
 
 ## 6. One message in flight per channel (CAND-20, Mezon.Net)
 
+- **Status:** documented by design in `Mezon.Net 1.12.0` (`ChannelSendQueue` XML docs)
+  and in `docs/capacity-gate.md`. Strict per-channel FIFO ordering caps single-channel
+  throughput at 1 message per ack RTT; remains `open` as a documented ceiling in
+  `LoadStage` (`KNOWN_GAP CAND-20`).
 - **Source:** `src/Mezon.Net.Sdk/Caching/ChannelSendQueue.cs`. A
   `SemaphoreSlim(1)` per channel wraps every send, update and reply from
   `Entities/Channel.cs` and `Entities/Message.cs`, so one channel carries at
@@ -143,25 +155,22 @@ mezon-api `bcc6e172` and the mezon-proto-server working tree of 2026-10-09.
   - Concurrency 128 gave 174/s (each attempt 492 ms).
   - The socket receive loop was busy 0.5 % of the time, and the thread pool
     was not queued.
-- **Upstream fix:** pipeline several sends per channel while keeping their
-  order (sequence numbers), or document the 1/RTT ceiling per channel.
-- **Monze:** nothing to change. The outbox is already a pipeline.
+- **Monze:** nothing to change. The outbox is already a pipeline; throughput scales
+  linearly with the number of distinct target channels.
 
 ## 7. Per-channel message cache grows with the number of channels (CAND-31, Mezon.Net)
 
-- **Source:** `src/Mezon.Net.Sdk/Entities/Channel.cs` creates
+- **Status:** **FIXED** in `Mezon.Net 1.12.0` (`MezonClientOptions.MessageCacheCapacity`)
+  and wired in Monze via `Mezon:MessageCacheCapacity` (default `16`).
+- **Source (historical `1.6.2`–`1.7.0`):** `src/Mezon.Net.Sdk/Entities/Channel.cs` created
   `Messages = new EntityCache<Message>(Options.CacheCapacity)` for every
-  channel. `CacheCapacity` (default 512) also sizes the clan, channel, role
-  and user caches, and nothing bounds the total.
-- **Impact:** retained memory grows towards active channels × 512 messages
+  channel. `CacheCapacity` (default 512) also sized the clan, channel, role
+  and user caches, and nothing bounded the total.
+- **Impact before fix:** retained memory grew towards active channels × 512 messages
   (about 0.4 KB each with the protobuf). The 120-minute soak (1,000 clans,
   V3L) gained 84.5 MiB/h of heap in the baseline.
-- **Evidence:** heap histograms of the soak on the fixed build, minutes 30
-  and 40: +20.6 MiB in total, of which `ChannelMessage`, `Message`, the
-  `EntityCache<Message>` nodes and their strings are +30,189 entries
-  (about 12 MiB); Monze's own structures are flat.
-- **Upstream fix:** a separate message cache capacity (Monze keeps its own
-  history in `SqliteMessageStore` and needs few or none), or a global bound
-  across channels.
-- **Monze:** nothing to change before that. Lowering `CacheCapacity` would
-  also shrink the clan and channel caches below 1,000 clans.
+- **Fix:** `Channel.Messages` now uses `MezonClientOptions.MessageCacheCapacity`
+  (falling back to `CacheCapacity` when unset). Monze defaults
+  `Mezon:MessageCacheCapacity = 16` while preserving a large `CacheCapacity` for
+  1,000+ clans, bounding per-channel in-memory messages without shrinking clan or
+  channel caches. Verified by the 120-minute soak heap-slope gate (`<= 2 MiB/h`).

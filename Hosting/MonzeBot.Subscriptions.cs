@@ -30,6 +30,7 @@ public sealed partial class MonzeBot
 
     private void SubscribeConnectionEvents(MezonClient client)
     {
+        client.Log += OnClientLogAsync;
         client.Connected += () => OnClientConnectedAsync(client);
         client.Disconnected += OnClientDisconnectedAsync;
         client.Reconnecting += OnClientReconnectingAsync;

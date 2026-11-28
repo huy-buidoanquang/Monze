@@ -61,7 +61,7 @@ The solution `Monze.slnx` targets net10.0 throughout.
 ### Projects
 - **`Monze.Domain`:** domain values, parsers, rules and calculations. It must not reference PostgreSQL, Redis, Mezon.Net or hosting; today it references nothing.
 - **`Monze.Application`:** use cases, service orchestration, command outcomes, ports and business policies. It references only Domain.
-- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 28 embedded SQL files, each checked by SHA256 and applied under `pg_advisory_lock`.
+- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 30 embedded SQL files (`001`–`030`, including `029_clan_member_roster.sql` and `030_outbox_observed_message.sql`), each checked by SHA256 and applied under `pg_advisory_lock`.
 - **`Monze.csproj` (root project):** the Generic Host, Mezon.Net event adapters, bounded workers and runtime composition.
   - `Hosting/`: the `MonzeBot` partial classes for connection, ingress, inboxes, outbox and routing.
   - `Features/`: Ai, Avatar, Meeting, Roles and Welcome.
@@ -167,8 +167,10 @@ The solution `Monze.slnx` targets net10.0 throughout.
 ## SDK and Workspace Boundaries
 
 - **Package set:**
-  - Keep the published packages in sync at version `1.7.0`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis` and `Mezon.Net.Sdk.Caching.Sqlite`.
+  - Keep the published packages in sync at version `1.12.0`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis` and `Mezon.Net.Sdk.Caching.Sqlite` (with `SQLitePCLRaw.lib.e_sqlite3 3.53.3` pinned).
   - Commit `packages.lock.json` and keep it consistent.
+  - `Mezon:MessageCacheCapacity` defaults to `16` (separate from `CacheCapacity`, fixing `CAND-31`).
+  - Do not call bot-blocked Mezon APIs (`ListChannelMessagesAsync`, `ListClanUsersAsync`; F-122).
   - The `UseLocalMezonSdk` property in two csproj files is not read by anything.
 - **Contract references:** treat `Mezon.Net`, `mezon-api`, `mezon-proto-server`, `mezon`, `mezon-desktop`, `Mezube` and `pm-assistant-bot` as contract references. Change them only if the user explicitly authorizes it.
 - **Generated bindings:** never hand-edit generated protobuf, OpenAPI or other generated bindings. Change the canonical source and regenerate in the repository that owns it.
