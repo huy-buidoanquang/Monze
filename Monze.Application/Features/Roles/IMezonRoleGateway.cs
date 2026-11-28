@@ -16,6 +16,10 @@ public interface IMezonRoleGateway
         string roleSelector,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyDictionary<long, string>> ListRoleLabelsAsync(
+        long clanId,
+        CancellationToken cancellationToken);
+
     Task<RoleAssignmentResult> AddUserToRoleAsync(
         long clanId,
         long roleId,

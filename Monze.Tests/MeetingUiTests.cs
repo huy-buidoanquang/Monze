@@ -79,17 +79,25 @@ public sealed class MeetingUiTests
     }
 
     [Fact]
-    public void Meeting_invitation_keeps_channel_link_and_optional_topic_embed()
+    public void Meeting_invitation_keeps_channel_link_and_always_attaches_structured_embed()
     {
-        var content = MonzeMessageBuilder.MeetingInvitation(
+        var scheduled = MonzeMessageBuilder.MeetingInvitation(
             new MeetingInvitation(42, "voice-room", "Sprint Review"));
-        var root = JsonDocument.Parse(content.RawJson).RootElement;
+        var scheduledRoot = JsonDocument.Parse(scheduled.RawJson).RootElement;
 
         Assert.Equal(
             "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
-            root.GetProperty("t").GetString());
-        Assert.Equal("42", root.GetProperty("hg")[0].GetProperty("channelId").GetString());
-        Assert.Equal(1, root.GetProperty("embed").GetArrayLength());
+            scheduledRoot.GetProperty("t").GetString());
+        Assert.Equal("42", scheduledRoot.GetProperty("hg")[0].GetProperty("channelId").GetString());
+        Assert.Equal(1, scheduledRoot.GetProperty("embed").GetArrayLength());
+        Assert.Equal("Monze · Meeting", scheduledRoot.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+
+        var bare = MonzeMessageBuilder.MeetingInvitation(new MeetingInvitation(42, "voice-room"));
+        var bareRoot = JsonDocument.Parse(bare.RawJson).RootElement;
+        Assert.Equal(1, bareRoot.GetProperty("embed").GetArrayLength());
+        Assert.Equal("Cuộc hội thoại", bareRoot.GetProperty("embed")[0].GetProperty("title").GetString());
+        Assert.Equal("Phòng voice", bareRoot.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("name").GetString());
+        Assert.Equal("voice-room", bareRoot.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -170,6 +178,14 @@ public sealed class MeetingUiTests
         Assert.False(actions.TryGetProperty("rpl", out _));
         Assert.True(MonzeEmbedColors.IsInformational(summary.GetProperty("embed")[0].GetProperty("color").GetString()!));
         Assert.True(MonzeEmbedColors.IsInformational(actions.GetProperty("embed")[0].GetProperty("color").GetString()!));
+        Assert.Equal("Monze · Meeting", summary.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal("Monze · Meeting", actions.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        var parsedSummary = Mezon.Net.Client.MessageContent.Parse(delivery.SummaryContentJson);
+        Assert.False(MonzeBot.HasInteractiveComponents(parsedSummary));
+        var link = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(Assert.Single(Assert.Single(parsedSummary.Components!).Components));
+        Assert.Equal(MonzeButtonId.MeetingTranscriptLink, link.Id);
+        Assert.Equal((int)Mezon.Net.Client.MessageButtonStyle.Link, link.Style);
+        Assert.Equal("https://mezon.ai/developers/transcript-calls/room-1", link.Url);
     }
 
     [Fact]

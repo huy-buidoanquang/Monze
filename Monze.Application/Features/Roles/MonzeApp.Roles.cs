@@ -26,6 +26,11 @@ public sealed partial class MonzeApp
     {
         if (rest.Length == 0)
         {
+            if (await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
+            {
+                return await GetRoleDashboardAsync(clanId, userId, cancellationToken);
+            }
+
             return await HelpOutcomeAsync(clanId, userId, MonzeCommandNames.Role, cancellationToken);
         }
 
@@ -48,10 +53,13 @@ public sealed partial class MonzeApp
             {
                 return Say(MonzeMessages.AdminOnly, title: MonzeMessages.TitleRole, tone: MonzeTone.Error);
             }
-            return Say(
-                enabled ? MonzeMessages.RoleAutomationEnabled : MonzeMessages.RoleAutomationDisabled,
-                title: MonzeMessages.TitleRole,
-                tone: MonzeTone.Ok);
+            return new CommandOutcome
+            {
+                Title = MonzeMessages.TitleRole,
+                Text = enabled ? MonzeMessages.RoleAutomationEnabled : MonzeMessages.RoleAutomationDisabled,
+                Tone = MonzeTone.Ok,
+                ShowRoleActions = true
+            };
         }
 
         if (rest.Length < 2
@@ -89,10 +97,13 @@ public sealed partial class MonzeApp
                 role.RoleId,
                 kind,
                 cancellationToken);
-            return Say(
-                removed ? $"Đã xóa rule {RoleRuleLabel(kind)} cho role {role.Label}." : MonzeMessages.RoleRuleNotFound,
-                title: MonzeMessages.TitleRole,
-                tone: removed ? MonzeTone.Ok : MonzeTone.Warn);
+            return new CommandOutcome
+            {
+                Title = MonzeMessages.TitleRole,
+                Text = removed ? $"Đã xóa rule {RoleRuleLabel(kind)} cho role {role.Label}." : MonzeMessages.RoleRuleNotFound,
+                Tone = removed ? MonzeTone.Ok : MonzeTone.Warn,
+                ShowRoleActions = true
+            };
         }
 
         var condition = kind == RoleRuleKind.Tenure
@@ -109,10 +120,48 @@ public sealed partial class MonzeApp
         {
             return Say(MonzeMessages.AdminOnly, title: MonzeMessages.TitleRole, tone: MonzeTone.Error);
         }
-        return Say(
-            $"Đã lưu rule {RoleRuleLabel(kind)} cho role {role.Label}.",
-            title: MonzeMessages.TitleRole,
-            tone: MonzeTone.Ok);
+        return new CommandOutcome
+        {
+            Title = MonzeMessages.TitleRole,
+            Text = $"Đã lưu rule {RoleRuleLabel(kind)} cho role {role.Label}.",
+            Tone = MonzeTone.Ok,
+            ShowRoleActions = true
+        };
+    }
+
+    public async Task<CommandOutcome> GetRoleDashboardAsync(
+        long clanId,
+        long userId,
+        CancellationToken cancellationToken)
+    {
+        if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
+        {
+            return Say(MonzeMessages.AdminOnly, title: MonzeMessages.TitleRole, tone: MonzeTone.Error);
+        }
+
+        var enabled = await _roles.IsRoleAutomationEnabledAsync(clanId, cancellationToken);
+        var rules = await _roles.ListRoleRulesAsync(clanId, cancellationToken);
+        IReadOnlyDictionary<long, string> labels = _roleGateway is null
+            ? new Dictionary<long, string>()
+            : await _roleGateway.ListRoleLabelsAsync(clanId, cancellationToken);
+        var items = new List<RoleDashboardRule>(rules.Count);
+        for (var i = 0; i < rules.Count; i++)
+        {
+            var rule = rules[i];
+            var label = labels.TryGetValue(rule.RoleId, out var resolved) && !string.IsNullOrWhiteSpace(resolved)
+                ? resolved
+                : $"Role #{i + 1}";
+            items.Add(new RoleDashboardRule(rule.RoleId, rule.Kind, label, rule.ConditionValue));
+        }
+
+        return new CommandOutcome
+        {
+            Title = MonzeMessages.TitleRole,
+            Text = string.Empty,
+            Tone = enabled ? MonzeTone.Ok : MonzeTone.Warn,
+            ShowRoleDashboard = true,
+            RoleDashboard = new RoleDashboardSummary(enabled, items)
+        };
     }
 
     public async Task ApplyOnJoinRoleRulesAsync(

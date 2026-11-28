@@ -18,6 +18,7 @@ internal sealed class MonzeAppTestDependencies :
     public bool IsOwner { get; set; }
     public bool IsAdmin { get; set; }
     public bool DelegateChanged { get; set; } = true;
+    public IReadOnlyList<long> Delegates { get; set; } = [];
     public (long ClanId, long ActorUserId, long UserId, bool Enabled)? DelegateMutation { get; set; }
 
     public long WelcomeVersion { get; set; } = 1;
@@ -61,6 +62,7 @@ internal sealed class MonzeAppTestDependencies :
 
     public IReadOnlyList<MemberRoleSnapshot> Members { get; set; } = [];
     public RoleResolutionResult RoleResolution { get; set; } = new(false, 0, string.Empty);
+    public IReadOnlyDictionary<long, string> RoleLabels { get; set; } = new Dictionary<long, string>();
     public RoleAssignmentResult RoleAssignment { get; set; } = new(true, 0);
     public List<(long ClanId, long RoleId, long UserId)> RoleAssignments { get; } = [];
 
@@ -106,6 +108,9 @@ internal sealed class MonzeAppTestDependencies :
         DelegateMutation = (clanId, actorUserId, userId, enabled);
         return Task.FromResult(DelegateChanged);
     }
+
+    public Task<IReadOnlyList<long>> ListDelegatesAsync(long clanId, CancellationToken cancellationToken)
+        => Task.FromResult(Delegates);
 
     public Task<long> SetWelcomeAsync(
         long clanId,
@@ -196,6 +201,9 @@ internal sealed class MonzeAppTestDependencies :
 
     public Task<IReadOnlyList<AutoRoleRule>> ListEnabledRoleRulesAsync(CancellationToken cancellationToken)
         => Task.FromResult(RoleRules);
+
+    public Task<IReadOnlyList<AutoRoleRule>> ListRoleRulesAsync(long clanId, CancellationToken cancellationToken)
+        => Task.FromResult(RoleRules.Where(rule => rule.ClanId == clanId).ToArray() as IReadOnlyList<AutoRoleRule>);
 
     public Task<bool> SetRoleRuleAsync(
         long clanId,
@@ -497,6 +505,11 @@ internal sealed class MonzeAppTestDependencies :
         string roleSelector,
         CancellationToken cancellationToken)
         => Task.FromResult(RoleResolution);
+
+    public Task<IReadOnlyDictionary<long, string>> ListRoleLabelsAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+        => Task.FromResult(RoleLabels);
 
     public Task<RoleAssignmentResult> AddUserToRoleAsync(
         long clanId,

@@ -42,6 +42,16 @@ public static partial class MonzeMessageBuilder
             return MeetingSchedules(outcome.MeetingSchedules, options);
         }
 
+        if (outcome.ShowRoleDashboard && outcome.RoleDashboard is not null)
+        {
+            return RoleDashboard(outcome.RoleDashboard, options);
+        }
+
+        if (outcome.ShowSetupDashboard && outcome.SetupDashboard is not null)
+        {
+            return SetupDashboard(outcome.SetupDashboard, options);
+        }
+
         var fields = ToEmbedFields(outcome);
 
         if (outcome.ShowWelcomeHelp)
@@ -53,6 +63,33 @@ public static partial class MonzeMessageBuilder
                 WelcomeHelpButton());
         }
 
+        if (outcome.ShowRoleActions)
+        {
+            return Build(
+                outcome.Title,
+                MonzeEmbedColors.For(outcome.Tone),
+                fields,
+                RoleQuickActions());
+        }
+
+        if (outcome.ShowSetupActions)
+        {
+            return Build(
+                outcome.Title,
+                MonzeEmbedColors.For(outcome.Tone),
+                fields,
+                SetupQuickActions());
+        }
+
+        if (outcome.QuickMeetingScheduleId is long scheduleId and > 0)
+        {
+            return Build(
+                outcome.Title,
+                MonzeEmbedColors.For(outcome.Tone),
+                fields,
+                MeetingScheduleQuickActions(scheduleId));
+        }
+
         if (outcome.ShowHelpButtons)
         {
             return BuildWithRows(
@@ -60,6 +97,15 @@ public static partial class MonzeMessageBuilder
                 MonzeEmbedColors.For(outcome.Tone),
                 fields,
                 HelpNavigationRows(outcome.HelpForOwner));
+        }
+
+        if (outcome.ShowQuickHelp)
+        {
+            return Build(
+                outcome.Title,
+                MonzeEmbedColors.For(outcome.Tone),
+                fields,
+                QuickHelpActions());
         }
 
         return Build(outcome.Title, MonzeEmbedColors.For(outcome.Tone), fields, components: null);
@@ -71,9 +117,9 @@ public static partial class MonzeMessageBuilder
             [new MessageEmbedField(string.Empty, body)],
             components: null);
 
-    public static MessageContent AiLoading()
+    public static MessageContent AiLoading(string? task = null)
         => BuildWithRows(
-            "AI",
+            MonzeApp.AiTitleFor(task),
             MonzeEmbedColors.For(MonzeTone.Info),
             [new MessageEmbedField(string.Empty, "Đang xử lý yêu cầu…")],
             [new ButtonBuilder()
@@ -83,22 +129,67 @@ public static partial class MonzeMessageBuilder
                     repeat: 0,
                     duration: 900)
                 .BuildComponents()]);
+
     public static MessageContent Avatar(MonzeAvatarTarget target)
     {
         var embed = new MessageEmbedBuilder()
             .SetTitle("Avatar")
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-            .AddField("Người dùng", target.Label);
+            .AddField("Người dùng", target.Label)
+            .SetFooter("Monze · Avatar");
 
+        var contentBuilder = new MessageContentBuilder();
         if (!string.IsNullOrWhiteSpace(target.AvatarUrl))
         {
             embed.SetImage(target.AvatarUrl);
         }
 
-        return new MessageContentBuilder()
-            .AddEmbed(embed.Build())
-            .Build();
+        contentBuilder.AddEmbed(embed.Build());
+        if (IsHttpsUrl(target.AvatarUrl))
+        {
+            contentBuilder.AddActionRow(new ButtonBuilder()
+                .AddButton(
+                    MonzeButtonId.AvatarOpenLink,
+                    "Mở ảnh gốc",
+                    style: (int)MessageButtonStyle.Link,
+                    url: target.AvatarUrl)
+                .BuildComponents());
+        }
+
+        return contentBuilder.Build();
     }
+
+    private static IReadOnlyList<MessageComponent> QuickHelpActions()
+        => new ButtonBuilder()
+            .AddButton(MonzeButtonId.HelpHome, "Mở hướng dẫn", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .BuildComponents();
+
+    private static bool IsHttpsUrl(string? url)
+        => !string.IsNullOrWhiteSpace(url)
+            && Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            && parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+
+    private static string ResolveFooter(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "Monze";
+        }
+
+        if (title.StartsWith("AI", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Monze · AI";
+        }
+
+        if (title.Equals(MonzeMessages.TitleMonze, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Monze";
+        }
+
+        return $"Monze · {title.Trim()}";
+    }
+
     private static IReadOnlyList<MessageEmbedField> ToEmbedFields(CommandOutcome outcome)
     {
         if (outcome.Fields is not { Count: > 0 })
@@ -124,7 +215,8 @@ public static partial class MonzeMessageBuilder
     {
         var embedBuilder = new MessageEmbedBuilder()
             .SetColor(color)
-            .SetTitle(title);
+            .SetTitle(title)
+            .SetFooter(ResolveFooter(title));
 
         foreach (var field in fields)
         {
@@ -148,7 +240,8 @@ public static partial class MonzeMessageBuilder
     {
         var embedBuilder = new MessageEmbedBuilder()
             .SetColor(color)
-            .SetTitle(title);
+            .SetTitle(title)
+            .SetFooter(ResolveFooter(title));
         foreach (var field in fields)
         {
             embedBuilder.AddFieldValue(field);

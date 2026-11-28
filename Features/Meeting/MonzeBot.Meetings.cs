@@ -26,7 +26,7 @@ public sealed partial class MonzeBot
         var clanId = context.Clan?.Id ?? 0;
         if (clanId == 0)
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMeeting,
                 MonzeMessages.UnknownClan,
                 MonzeTone.Error));
@@ -39,7 +39,7 @@ public sealed partial class MonzeBot
                 MonzeCommandNames.Meeting,
                 out var retryAfter))
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
                 MonzeTone.Warn));
@@ -87,7 +87,7 @@ public sealed partial class MonzeBot
         catch (Exception ex)
         {
             _logger.LogError(ex, "Meeting command failed for clan {ClanId} and channel {ChannelId}.", clanId, context.Channel.Id);
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMeeting,
                 MonzeMessages.TemporaryFailure,
                 MonzeTone.Error));
@@ -105,7 +105,7 @@ public sealed partial class MonzeBot
         var clanId = context.Clan?.Id ?? 0;
         if (clanId == 0)
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleSummary,
                 MonzeMessages.UnknownClan,
                 MonzeTone.Error));
@@ -118,7 +118,7 @@ public sealed partial class MonzeBot
                 MonzeCommandNames.Summary,
                 out var retryAfter))
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
                 MonzeTone.Warn));
@@ -167,7 +167,7 @@ public sealed partial class MonzeBot
         catch (Exception ex)
         {
             _logger.LogError(ex, "Summary command failed for channel {ChannelId}.", context.Channel.Id);
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleSummary,
                 MonzeMessages.TemporaryFailure,
                 MonzeTone.Error));

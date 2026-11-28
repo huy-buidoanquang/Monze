@@ -121,12 +121,15 @@ public static partial class MonzeMessageBuilder
                 token is null ? MonzeButtonId.WelcomeSave : MonzeButtonId.WelcomeSaveFor(token),
                 "Submit",
                 style: (int)MessageButtonStyle.Success)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
             .BuildComponents();
         return AddComponents(content, buttons);
     }
     private static IReadOnlyList<MessageComponent> WelcomeHelpButton()
         => new ButtonBuilder()
             .AddButton(MonzeButtonId.WelcomeSettings, "Cấu hình welcome", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MonzeButtonId.WelcomeQuickPreview, "Xem trước", style: (int)MessageButtonStyle.Secondary)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
             .BuildComponents();
 
     private static MessageEmbedField InputField(

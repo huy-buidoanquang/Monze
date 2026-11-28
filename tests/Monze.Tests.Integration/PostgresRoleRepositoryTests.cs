@@ -10,7 +10,7 @@ public sealed class PostgresRoleRepositoryTests
 {
     [DbFact]
     [Req("REQ-ROLE-001")]
-    [Covers("port:IRoleRepository.ListGrantedRolesAsync")]
+    [Covers("port:IRoleRepository.ListGrantedRolesAsync", "port:IRoleRepository.ListRoleRulesAsync")]
     public async Task Role_rules_honor_enabled_state_and_concurrent_grants_are_idempotent()
     {
         var connectionString = PostgresTestConfiguration.ReadConnectionString();
@@ -41,6 +41,7 @@ public sealed class PostgresRoleRepositoryTests
                 false,
                 CancellationToken.None));
             Assert.Empty(await repository.ListEnabledRoleRulesAsync(clanId, CancellationToken.None));
+            Assert.Single(await repository.ListRoleRulesAsync(clanId, CancellationToken.None));
 
             var writes = new Task[16];
             for (var i = 0; i < writes.Length; i++)

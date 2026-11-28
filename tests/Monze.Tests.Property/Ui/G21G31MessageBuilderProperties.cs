@@ -23,15 +23,36 @@ namespace Monze.Tests.Property.Ui;
 public sealed class G21G31MessageBuilderProperties
 {
     private const string OutcomeTitle = "outcome-title";
-    private static readonly string[] Branches = ["help", "welcome-settings", "welcome-preview", "schedules", "welcome-help", "help-buttons", "plain"];
+    private static readonly string[] Branches =
+    [
+        "help",
+        "welcome-settings",
+        "welcome-preview",
+        "schedules",
+        "role-dashboard",
+        "setup-dashboard",
+        "welcome-help",
+        "role-actions",
+        "setup-actions",
+        "meeting-quick",
+        "help-buttons",
+        "quick-help",
+        "plain"
+    ];
 
     private static readonly Gen<CommandOutcome> Outcomes =
-        from helpTopic in Gen.OneOfConst<string?>(null, null, null, "", "meeting", "welcome")
-        from settings in Gen.Bool
-        from preview in Gen.Bool
-        from schedules in Gen.OneOf(Gen.Bool.Select(static _ => (int?)null), Gen.Int[0, 30].Select(static count => (int?)count))
-        from welcomeHelp in Gen.Bool
-        from helpButtons in Gen.Bool
+        from helpTopic in Gen.OneOfConst<string?>(null, null, null, null, "", "meeting", "welcome")
+        from settings in Gen.OneOfConst(false, false, false, true)
+        from preview in Gen.OneOfConst(false, false, false, true)
+        from schedules in Gen.OneOf(Gen.Const((int?)null), Gen.Const((int?)null), Gen.Const((int?)null), Gen.Int[0, 30].Select(static count => (int?)count))
+        from roleRules in Gen.OneOf(Gen.Const((int?)null), Gen.Const((int?)null), Gen.Const((int?)null), Gen.Int[0, 26].Select(static count => (int?)count))
+        from setupDelegates in Gen.OneOf(Gen.Const((int?)null), Gen.Const((int?)null), Gen.Const((int?)null), Gen.Int[0, 26].Select(static count => (int?)count))
+        from welcomeHelp in Gen.OneOfConst(false, false, true)
+        from roleActions in Gen.OneOfConst(false, false, true)
+        from setupActions in Gen.OneOfConst(false, false, true)
+        from quickSchedule in Gen.OneOfConst<long?>(null, null, 42L)
+        from helpButtons in Gen.OneOfConst(false, false, true)
+        from quickHelp in Gen.OneOfConst(false, false, true)
         from fields in Gen.Int[0, 40]
         select new CommandOutcome
         {
@@ -44,13 +65,21 @@ public sealed class G21G31MessageBuilderProperties
             WelcomeDraft = preview ? new WelcomeEmbedSettings(Title: "Xin chào") : null,
             ShowMeetingSchedules = schedules is not null,
             MeetingSchedules = schedules is { } count ? Schedules(count) : null,
+            ShowRoleDashboard = roleRules is not null,
+            RoleDashboard = roleRules is { } rCount ? RoleSummary(rCount) : null,
+            ShowSetupDashboard = setupDelegates is not null,
+            SetupDashboard = setupDelegates is { } dCount ? SetupSummary(dCount) : null,
             ShowWelcomeHelp = welcomeHelp,
+            ShowRoleActions = roleActions,
+            ShowSetupActions = setupActions,
+            QuickMeetingScheduleId = quickSchedule,
             ShowHelpButtons = helpButtons,
+            ShowQuickHelp = quickHelp,
             Fields = fields == 0 ? null : Enumerable.Range(0, fields).Select(static i => new CommandField($"F{i}", $"V{i}")).ToArray()
         };
 
     [Fact]
-    [Req("REQ-CMD-001", "REQ-HELP-001", "REQ-MTG-001")]
+    [Req("REQ-CMD-001", "REQ-HELP-001", "REQ-MTG-001", "REQ-ROLE-001", "REQ-SETUP-001")]
     [Covers("btn:monze_meeting_now")]
     [Covers("btn:monze_help_close")]
     public void Cards_follow_layout_priority_and_size_limits()
@@ -64,8 +93,14 @@ public sealed class G21G31MessageBuilderProperties
                     : outcome.ShowWelcomeSettings ? "welcome-settings"
                     : outcome.ShowWelcomePreview && outcome.WelcomeDraft is not null ? "welcome-preview"
                     : outcome.ShowMeetingSchedules && outcome.MeetingSchedules is not null ? "schedules"
+                    : outcome.ShowRoleDashboard && outcome.RoleDashboard is not null ? "role-dashboard"
+                    : outcome.ShowSetupDashboard && outcome.SetupDashboard is not null ? "setup-dashboard"
                     : outcome.ShowWelcomeHelp ? "welcome-help"
+                    : outcome.ShowRoleActions ? "role-actions"
+                    : outcome.ShowSetupActions ? "setup-actions"
+                    : outcome.QuickMeetingScheduleId is > 0 ? "meeting-quick"
                     : outcome.ShowHelpButtons ? "help-buttons"
+                    : outcome.ShowQuickHelp ? "quick-help"
                     : "plain";
                 var tags = new Dictionary<string, string> { ["branch"] = expected, ["fields"] = (outcome.Fields?.Count ?? 0) > 25 ? "over-25" : "within" };
                 var content = MonzeMessageBuilder.Card(outcome, MonzeCommandOptions.Default);
@@ -87,8 +122,18 @@ public sealed class G21G31MessageBuilderProperties
                     "schedules" => ids.Contains(MeetingButtonId.StartNow)
                         && ids.Count(static id => id.StartsWith(MeetingButtonId.CancelPrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.MeetingSchedules!.Count)
                         && fieldCount == Math.Max(1, Math.Min(20, outcome.MeetingSchedules.Count)),
-                    "welcome-help" => title == OutcomeTitle && ids.Count > 0 && !ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
+                    "role-dashboard" => ids.Contains(MonzeButtonId.RoleToggle)
+                        && ids.Count(static id => id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.RoleDashboard!.Rules.Count)
+                        && fieldCount == (outcome.RoleDashboard.Rules.Count == 0 ? 2 : 1 + Math.Min(20, outcome.RoleDashboard.Rules.Count)),
+                    "setup-dashboard" => ids.Contains(MonzeButtonId.SetupRefresh)
+                        && ids.Count(static id => id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.SetupDashboard!.Delegates.Count)
+                        && fieldCount == 1 + Math.Min(20, outcome.SetupDashboard.Delegates.Count),
+                    "welcome-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.WelcomeSettings) && !ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
+                    "role-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.RoleRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
+                    "setup-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.SetupRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
+                    "meeting-quick" => title == OutcomeTitle && ids.Contains(MeetingButtonId.CancelFor(outcome.QuickMeetingScheduleId!.Value)) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
                     "help-buttons" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
+                    "quick-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpHome) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
                     _ => title == OutcomeTitle && ids.Count == 0 && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0))
                 };
                 return PropertyResult.Check(correct, input, tags, () => $"title='{title}' fields={fieldCount} ids=[{string.Join(",", ids)}]");
@@ -163,6 +208,23 @@ public sealed class G21G31MessageBuilderProperties
         => Enumerable.Range(1, count)
             .Select(static i => new MeetingScheduleSummary(i, i % 3 == 0 ? "   " : $"Lịch {i} " + new string('x', i * 5), MeetingScheduleKind.Weekly, new DateTimeOffset(2026, 10, 9, 3, 0, 0, TimeSpan.Zero), "Asia/Ho_Chi_Minh", 7))
             .ToArray();
+
+    private static RoleDashboardSummary RoleSummary(int count)
+        => new(
+            count % 2 == 0,
+            Enumerable.Range(1, count)
+                .Select(static i => new RoleDashboardRule(
+                    100 + i,
+                    i % 2 == 0 ? RoleRuleKind.Tenure : RoleRuleKind.OnJoin,
+                    $"Role {i}",
+                    i % 2 == 0 ? "30" : null))
+                .ToArray());
+
+    private static SetupDashboardSummary SetupSummary(int count)
+        => new(
+            Enumerable.Range(1, count)
+                .Select(static i => new SetupDelegateEntry(200 + i, $"Admin {i}"))
+                .ToArray());
 
     private static string? Structure(MessageContent content)
     {

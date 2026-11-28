@@ -71,6 +71,32 @@ public sealed partial class InMemoryMonzeState
         }
     }
 
+    public Task<IReadOnlyList<AutoRoleRule>> ListRoleRulesAsync(long clanId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var rules = new List<AutoRoleRule>();
+            foreach (var (key, rule) in _roleRules
+                .OrderBy(static pair => pair.Key.RoleId)
+                .ThenBy(static pair => pair.Key.Kind, StringComparer.Ordinal))
+            {
+                if (key.ClanId != clanId
+                    || !rule.Enabled
+                    || !_clans.TryGetValue(key.ClanId, out var clan)
+                    || clan.InactiveReason is not null
+                    || !RoleRules.TryParseKind(key.Kind, out var kind))
+                {
+                    continue;
+                }
+
+                rules.Add(new AutoRoleRule(key.ClanId, key.RoleId, kind, rule.ConditionValue, rule.Version, rule.UpdatedAt));
+            }
+
+            return Task.FromResult<IReadOnlyList<AutoRoleRule>>(rules);
+        }
+    }
+
     public Task<bool> SetRoleRuleAsync(
         long clanId,
         long actorUserId,

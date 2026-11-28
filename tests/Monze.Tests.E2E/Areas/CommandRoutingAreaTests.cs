@@ -26,6 +26,8 @@ public sealed class CommandRoutingAreaTests
         var mark = await E2EOracles.MarkAsync(host, snapshot: true);
 
         var unknownModule = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*monze dance");
+        var unknownCard = E2EActions.NewMessageAfter(host, unknownModule, GeneralId);
+        var openHelp = await E2EActions.ClickAsync(host, GeneralId, unknownCard.MessageId, MemberId, MonzeButtonId.HelpHome);
         var unknownCommand = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*dance now"));
         var chat = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "hello monze"));
         var direct = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayDirectAsync(DirectId, MemberId, "*monze help"));
@@ -38,15 +40,18 @@ public sealed class CommandRoutingAreaTests
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
             Inputs = ScenarioExpectation.Of(
-                (unknownModule, ResponseKind.Reply),
+                (unknownModule, ResponseKind.Ephemeral),
+                (openHelp, ResponseKind.Update),
                 (unknownCommand, ResponseKind.None),
                 (chat, ResponseKind.None),
                 (direct, ResponseKind.None)).Inputs,
             Unauthorized = true
         });
-        var hint = E2EContent.Parse(E2EActions.NewMessageAfter(host, unknownModule, GeneralId));
+        var hint = E2EContent.Parse(unknownCard);
         Assert.Equal(MonzeMessages.TitleMonze, hint.Embeds![0].Title);
         Assert.Equal(MonzeMessages.UnknownCommand(MonzeCommandOptions.Default), hint.Embeds![0].Fields![0].Value);
+        Assert.Contains(MonzeButtonId.HelpHome, E2EContent.Buttons(unknownCard));
+        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.LastUpdateAfter(host, openHelp, unknownCard.MessageId)).Embeds![0].Title);
     }
 
     /// <summary>

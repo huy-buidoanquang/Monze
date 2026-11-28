@@ -51,11 +51,15 @@ internal static class E2EContent
     public static bool IsInteractive(MessageContent content)
     {
         static bool Interactive(MessageComponent component)
-            => component.ComponentType is MessageComponentType.Button
-                or MessageComponentType.Select
-                or MessageComponentType.Input
-                or MessageComponentType.DatePicker
-                or MessageComponentType.Radio;
+            => component switch
+            {
+                ButtonMessageComponent button => button.Style != (int)MessageButtonStyle.Link
+                    && string.IsNullOrWhiteSpace(button.Url),
+                _ => component.ComponentType is MessageComponentType.Select
+                    or MessageComponentType.Input
+                    or MessageComponentType.DatePicker
+                    or MessageComponentType.Radio
+            };
 
         return (content.Components ?? []).SelectMany(static row => row.Components).Any(Interactive)
             || (content.Embeds ?? []).SelectMany(static embed => embed.Fields ?? [])

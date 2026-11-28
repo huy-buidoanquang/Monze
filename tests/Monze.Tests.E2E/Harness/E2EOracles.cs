@@ -451,6 +451,19 @@ internal static partial class E2EOracles
         var buttons = new List<string>();
         foreach (var component in Components(content))
         {
+            if (component is ButtonMessageComponent linkButton
+                && (linkButton.Style == (int)MessageButtonStyle.Link || !string.IsNullOrWhiteSpace(linkButton.Url)))
+            {
+                if (string.IsNullOrWhiteSpace(linkButton.Url)
+                    || !Uri.TryCreate(linkButton.Url, UriKind.Absolute, out var linkUri)
+                    || !linkUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                {
+                    failures.Add($"Oracle 3: #{output.Sequence} link button '{linkButton.Id}' does not have a valid https URL.");
+                }
+
+                continue;
+            }
+
             if (component.ComponentType is MessageComponentType.Button
                 or MessageComponentType.Select
                 or MessageComponentType.Input

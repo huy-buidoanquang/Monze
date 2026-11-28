@@ -126,6 +126,48 @@ public sealed class SdkRoleGateway : IMezonRoleGateway
         return new RoleResolutionResult(true, roleId, roleLabel);
     }
 
+    public async Task<IReadOnlyDictionary<long, string>> ListRoleLabelsAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        var labels = new Dictionary<long, string>();
+        if (clanId <= 0)
+        {
+            return labels;
+        }
+
+        var clan = await GetClanAsync(clanId, cancellationToken);
+        if (clan is null)
+        {
+            return labels;
+        }
+
+        try
+        {
+            var roles = await clan.ListRolesAsync(
+                limit: 100,
+                options: new RequestOptions { SocketSendTimeout = 15_000 });
+            for (var i = 0; i < roles.Roles.Roles.Count; i++)
+            {
+                var role = roles.Roles.Roles[i];
+                if (role.ClanId == clanId && role.Id > 0 && !string.IsNullOrWhiteSpace(role.Title))
+                {
+                    labels[role.Id] = role.Title.Trim();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not list role labels for clan {ClanId}.", clanId);
+        }
+
+        return labels;
+    }
+
     public async Task<RoleAssignmentResult> AddUserToRoleAsync(
         long clanId,
         long roleId,

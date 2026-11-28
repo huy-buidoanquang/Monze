@@ -155,9 +155,12 @@ public sealed class MeetingAreaTests
         var mark = await E2EOracles.MarkAsync(host);
         var standup = await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting Standup {date} 09:30 once");
         var retro = await E2EActions.CommandAsync(host, GeneralId, AdminId, $"*meeting Retro {date} 09:30 once");
-        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((standup, ResponseKind.Reply), (retro, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((standup, ResponseKind.Ephemeral), (retro, ResponseKind.Ephemeral)));
         Assert.Contains("Đã lưu lịch \"Standup\"", Answer(host, standup));
         Assert.Contains("Đã lưu lịch \"Retro\"", Answer(host, retro));
+        var standupCard = E2EActions.NewMessageAfter(host, standup, GeneralId);
+        Assert.Contains(MeetingButtonId.Refresh, E2EContent.Buttons(standupCard));
+        Assert.Contains(MeetingButtonId.Schedule, E2EContent.Buttons(standupCard));
 
         // Time warp on the campaign database: both schedules become due now.
         var due = await E2EOracles.MarkAsync(host);

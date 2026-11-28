@@ -47,7 +47,7 @@ public sealed partial class MonzeBot
         var clanId = context.Clan?.Id ?? 0;
         if (clanId == 0)
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMonze,
                 MonzeMessages.UnknownClan,
                 MonzeTone.Error));
@@ -98,7 +98,7 @@ public sealed partial class MonzeBot
         {
             if (isAiCommand)
             {
-                aiLoadingMessageId = await ReplyCommandAsync(context, MonzeMessageBuilder.AiLoading());
+                aiLoadingMessageId = await ReplyCommandAsync(context, MonzeMessageBuilder.AiLoading(args[1]));
                 _logger.LogInformation(
                     "AI loading response sent. Channel={ChannelId}, SourceMessage={SourceMessageId}, LoadingMessage={LoadingMessageId}.",
                     context.Channel.Id,
@@ -141,6 +141,15 @@ public sealed partial class MonzeBot
                         settings,
                         _time.GetUtcNow());
                 }
+
+                if (outcome.ShowSetupDashboard)
+                {
+                    outcome = await EnrichSetupDashboardAsync(
+                        clanId,
+                        context.Author.Id,
+                        context.CancellationToken);
+                }
+
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
             }
         }
@@ -179,7 +188,7 @@ public sealed partial class MonzeBot
             }
             else
             {
-                await context.ReplyAsync(failureResponse);
+                await ReplyCommandAsync(context, failureResponse);
             }
         }
     }

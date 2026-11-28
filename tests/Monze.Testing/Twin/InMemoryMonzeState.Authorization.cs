@@ -44,4 +44,23 @@ public sealed partial class InMemoryMonzeState
             return Task.FromResult(changed);
         }
     }
+
+    public Task<IReadOnlyList<long>> ListDelegatesAsync(long clanId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_clans.TryGetValue(clanId, out var clan) || clan.InactiveReason is not null)
+            {
+                return Task.FromResult<IReadOnlyList<long>>(Array.Empty<long>());
+            }
+
+            var delegates = _admins
+                .Where(pair => pair.ClanId == clanId)
+                .Select(static pair => pair.UserId)
+                .OrderBy(static id => id)
+                .ToArray();
+            return Task.FromResult<IReadOnlyList<long>>(delegates);
+        }
+    }
 }

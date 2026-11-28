@@ -23,6 +23,14 @@ public sealed class CommandOutcome
     public bool HasGap { get; init; }
     public bool ShowMeetingSchedules { get; init; }
     public IReadOnlyList<MeetingScheduleSummary>? MeetingSchedules { get; init; }
+    public long? QuickMeetingScheduleId { get; init; }
+    public bool ShowRoleDashboard { get; init; }
+    public RoleDashboardSummary? RoleDashboard { get; init; }
+    public bool ShowRoleActions { get; init; }
+    public bool ShowSetupDashboard { get; init; }
+    public SetupDashboardSummary? SetupDashboard { get; init; }
+    public bool ShowSetupActions { get; init; }
+    public bool ShowQuickHelp { get; init; }
     public MeetingInvitation? MeetingInvitation { get; init; }
     public MeetingSummaryRecord? MeetingSummary { get; init; }
 }

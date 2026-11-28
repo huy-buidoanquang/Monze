@@ -85,6 +85,24 @@ public sealed class PostgresRoleRepository : IRoleRepository
         return await ReadRoleRulesAsync(command, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AutoRoleRule>> ListRoleRulesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT r.clan_id, r.role_id, r.rule_kind, r.condition_value, r.version, r.updated_at
+            FROM role_rule r
+            JOIN clan_registry c ON c.clan_id = r.clan_id
+            WHERE r.clan_id = @clan
+              AND r.enabled
+              AND c.inactive_reason IS NULL
+            ORDER BY r.role_id, r.rule_kind;
+            """, connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        return await ReadRoleRulesAsync(command, cancellationToken);
+    }
+
     public async Task<bool> SetRoleRuleAsync(
         long clanId,
         long actorUserId,

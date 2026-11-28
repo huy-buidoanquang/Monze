@@ -41,6 +41,10 @@ public sealed class AvatarAreaTests
             Assert.Equal("Avatar", embed.Title);
             Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
             Assert.Equal(MemberAvatar, embed.Image?.Url);
+            var link = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(Assert.Single(Assert.Single(card.Components!).Components));
+            Assert.Equal(Monze.Ui.MonzeButtonId.AvatarOpenLink, link.Id);
+            Assert.Equal((int)Mezon.Net.Client.MessageButtonStyle.Link, link.Style);
+            Assert.Equal(MemberAvatar, link.Url);
         }
 
         Assert.Contains(MonzeMessages.AvatarNotFound, E2EContent.Visible(E2EActions.NewMessageAfter(host, outsider, GeneralId)));

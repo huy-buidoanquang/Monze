@@ -14,7 +14,15 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsOwnerAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.OwnerOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.OwnerOnly, title: MonzeMessages.TitleClanSetup, tone: MonzeTone.Error);
+        }
+
+        if (rest.Length == 0
+            || (rest.Length == 2
+                && rest[0].Equals(MonzeCommandActions.Admin, StringComparison.OrdinalIgnoreCase)
+                && rest[1].Equals("list", StringComparison.OrdinalIgnoreCase)))
+        {
+            return await GetSetupDashboardAsync(clanId, userId, null, cancellationToken);
         }
 
         if (rest.Length >= 2 && rest[0].Equals(MonzeCommandActions.Admin, StringComparison.OrdinalIgnoreCase))
@@ -36,7 +44,7 @@ public sealed partial class MonzeApp
             targetUserId ??= parsedUserId;
             if (targetUserId == userId)
             {
-                return Say(MonzeMessages.OwnerAlreadyAdmin);
+                return Say(MonzeMessages.OwnerAlreadyAdmin, title: MonzeMessages.TitleClanSetup, tone: MonzeTone.Warn);
             }
 
             var enabled = rest[1].Equals(MonzeCommandActions.Add, StringComparison.OrdinalIgnoreCase);
@@ -56,12 +64,49 @@ public sealed partial class MonzeApp
                 targetUserId.Value,
                 enabled,
                 cancellationToken);
-            return Say(changed
-                ? enabled ? MonzeMessages.DelegateAdded : MonzeMessages.DelegateRemoved
-                : enabled ? MonzeMessages.DelegateAlreadyExists : MonzeMessages.DelegateNotFound);
+            return new CommandOutcome
+            {
+                Title = MonzeMessages.TitleClanSetup,
+                Text = changed
+                    ? enabled ? MonzeMessages.DelegateAdded : MonzeMessages.DelegateRemoved
+                    : enabled ? MonzeMessages.DelegateAlreadyExists : MonzeMessages.DelegateNotFound,
+                Tone = changed ? MonzeTone.Ok : MonzeTone.Warn,
+                ShowSetupActions = true
+            };
         }
 
         return await SetupHelpAsync(clanId, userId, cancellationToken);
+    }
+
+    public async Task<CommandOutcome> GetSetupDashboardAsync(
+        long clanId,
+        long userId,
+        Func<long, CancellationToken, Task<string?>>? resolveLabel,
+        CancellationToken cancellationToken)
+    {
+        if (!await _authorization.IsOwnerAsync(clanId, userId, cancellationToken))
+        {
+            return Say(MonzeMessages.OwnerOnly, title: MonzeMessages.TitleClanSetup, tone: MonzeTone.Error);
+        }
+
+        var delegateIds = await _authorization.ListDelegatesAsync(clanId, cancellationToken);
+        var entries = new List<SetupDelegateEntry>(delegateIds.Count);
+        for (var i = 0; i < delegateIds.Count; i++)
+        {
+            var delegateId = delegateIds[i];
+            var resolved = resolveLabel is null ? null : await resolveLabel(delegateId, cancellationToken);
+            var label = string.IsNullOrWhiteSpace(resolved) ? $"Admin #{i + 1}" : resolved.Trim();
+            entries.Add(new SetupDelegateEntry(delegateId, label));
+        }
+
+        return new CommandOutcome
+        {
+            Title = MonzeMessages.TitleClanSetup,
+            Text = string.Empty,
+            Tone = MonzeTone.Info,
+            ShowSetupDashboard = true,
+            SetupDashboard = new SetupDashboardSummary(entries)
+        };
     }
 
     private async Task<CommandOutcome> SetupHelpAsync(

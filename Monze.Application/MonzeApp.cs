@@ -109,7 +109,13 @@ public sealed partial class MonzeApp
             MonzeCommandNames.Welcome => await WelcomeAsync(clanId, channelId, userId, rest, cancellationToken),
             MonzeCommandNames.Ai => await AiAsync(clanId, channelId, userId, rest, aiRequest, cancellationToken),
             MonzeCommandNames.Role => await RoleAsync(clanId, userId, rest, cancellationToken),
-            _ => Say(MonzeMessages.UnknownCommand(_commandOptions))
+            _ => new CommandOutcome
+            {
+                Title = MonzeMessages.TitleMonze,
+                Text = MonzeMessages.UnknownCommand(_commandOptions),
+                Tone = MonzeTone.Warn,
+                ShowQuickHelp = true
+            }
         };
     }
 

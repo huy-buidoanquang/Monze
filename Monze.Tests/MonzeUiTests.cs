@@ -240,10 +240,134 @@ public sealed class MonzeUiTests
 
         Assert.Contains("\"type\":6", loading.RawJson, StringComparison.Ordinal);
         Assert.DoesNotContain("\"type\":1", loading.RawJson, StringComparison.Ordinal);
-        Assert.Null(avatar.Components);
+        Assert.False(MonzeBot.HasInteractiveComponents(loading));
+        Assert.False(MonzeBot.HasInteractiveComponents(avatar));
+        Assert.NotNull(avatar.Components);
+        var link = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(Assert.Single(Assert.Single(avatar.Components!).Components));
+        Assert.Equal(MonzeButtonId.AvatarOpenLink, link.Id);
+        Assert.Equal((int)Mezon.Net.Client.MessageButtonStyle.Link, link.Style);
+        Assert.Equal("https://cdn.example/avatar.png", link.Url);
         Assert.Null(waiting.Components);
         Assert.Null(summarizing.Components);
         Assert.Null(summary.Components);
+    }
+
+    [Fact]
+    public void Avatar_omits_link_button_for_non_https_urls()
+    {
+        var avatar = MonzeMessageBuilder.Avatar(new MonzeAvatarTarget(
+            7,
+            "Người dùng",
+            "http://insecure.example/avatar.png"));
+
+        Assert.Null(avatar.Components);
+        Assert.False(MonzeBot.HasInteractiveComponents(avatar));
+        Assert.Equal("Monze · Avatar", Parse(avatar.RawJson).GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void Role_dashboard_renders_status_rules_controls_and_caps_at_20_rules()
+    {
+        var options = new MonzeCommandOptions("*", MonzeCommandNames.Monze);
+        var empty = MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(false, []), options);
+        var emptyEmbed = Parse(empty.RawJson).GetProperty("embed")[0];
+        Assert.Equal(MonzeMessages.TitleRole, emptyEmbed.GetProperty("title").GetString());
+        Assert.Equal(MonzeEmbedColors.Warning, emptyEmbed.GetProperty("color").GetString());
+        Assert.Equal("Monze · Role", emptyEmbed.GetProperty("footer").GetProperty("text").GetString());
+        Assert.True(MonzeBot.HasInteractiveComponents(empty));
+        Assert.Contains(MonzeButtonId.RoleToggle, empty.RawJson, StringComparison.Ordinal);
+        var emptyToggle = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(empty.Components![0].Components[0]);
+        Assert.Equal("Bật tự động", emptyToggle.Label);
+
+        var rules = Enumerable.Range(1, 25)
+            .Select(static i => new RoleDashboardRule(
+                1_000_000_000_000_000_000L + i,
+                i % 2 == 0 ? Monze.Domain.RoleRuleKind.Tenure : Monze.Domain.RoleRuleKind.OnJoin,
+                $"Role {i}",
+                i % 2 == 0 ? "30" : null))
+            .ToArray();
+        var full = MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(true, rules), options);
+        var fullEmbed = Parse(full.RawJson).GetProperty("embed")[0];
+        Assert.Equal(MonzeEmbedColors.Success, fullEmbed.GetProperty("color").GetString());
+        Assert.Equal(21, fullEmbed.GetProperty("fields").GetArrayLength());
+        Assert.All(full.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
+        Assert.Equal(20, full.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)));
+        var fullToggle = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(full.Components![0].Components[0]);
+        Assert.Equal("Tắt tự động", fullToggle.Label);
+
+        var joinId = MonzeButtonId.RoleRemoveFor(Monze.Domain.RoleRuleKind.OnJoin, 42);
+        var tenureId = MonzeButtonId.RoleRemoveFor(Monze.Domain.RoleRuleKind.Tenure, 99);
+        Assert.True(MonzeButtonId.TryReadRoleRemove(joinId, out var parsedKind1, out var parsedRole1));
+        Assert.Equal((Monze.Domain.RoleRuleKind.OnJoin, 42L), (parsedKind1, parsedRole1));
+        Assert.True(MonzeButtonId.TryReadRoleRemove(tenureId, out var parsedKind2, out var parsedRole2));
+        Assert.Equal((Monze.Domain.RoleRuleKind.Tenure, 99L), (parsedKind2, parsedRole2));
+        Assert.False(MonzeButtonId.TryReadRoleRemove(MonzeButtonId.RoleRemovePrefix + "bad:42", out _, out _));
+        Assert.False(MonzeButtonId.TryReadRoleRemove(MonzeButtonId.RoleRemovePrefix + "join:0", out _, out _));
+    }
+
+    [Fact]
+    public void Setup_dashboard_renders_delegates_without_raw_ids_and_caps_at_20()
+    {
+        var options = new MonzeCommandOptions("*", MonzeCommandNames.Monze);
+        var delegates = Enumerable.Range(1, 24)
+            .Select(static i => new SetupDelegateEntry(2_000_000_000_000_000_000L + i, $"Admin Nick {i}"))
+            .ToArray();
+        var content = MonzeMessageBuilder.SetupDashboard(new SetupDashboardSummary(delegates), options);
+        var embed = Parse(content.RawJson).GetProperty("embed")[0];
+
+        Assert.Equal(MonzeMessages.TitleClanSetup, embed.GetProperty("title").GetString());
+        Assert.Equal("Monze · Cấu hình clan", embed.GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal(21, embed.GetProperty("fields").GetArrayLength());
+        Assert.True(MonzeBot.HasInteractiveComponents(content));
+        Assert.All(content.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
+        Assert.Equal(20, content.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)));
+
+        var removeId = MonzeButtonId.SetupRemoveFor(777);
+        Assert.True(MonzeButtonId.TryReadSetupRemove(removeId, out var parsedUserId));
+        Assert.Equal(777L, parsedUserId);
+        Assert.False(MonzeButtonId.TryReadSetupRemove(MonzeButtonId.SetupRemovePrefix + "0", out _));
+        Assert.False(MonzeButtonId.TryReadSetupRemove(MonzeButtonId.SetupRemovePrefix + "abc", out _));
+    }
+
+    [Fact]
+    public void Quick_action_cards_attach_interactive_buttons_for_modules()
+    {
+        var options = new MonzeCommandOptions("*", MonzeCommandNames.Monze);
+        var cards = new[]
+        {
+            MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleRole, Text = "ok", Tone = MonzeTone.Ok, ShowRoleActions = true }, options),
+            MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleClanSetup, Text = "ok", Tone = MonzeTone.Ok, ShowSetupActions = true }, options),
+            MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleWelcome, Text = "ok", Tone = MonzeTone.Ok, ShowWelcomeHelp = true }, options),
+            MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleMeeting, Text = "ok", Tone = MonzeTone.Ok, QuickMeetingScheduleId = 15 }, options),
+            MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleMonze, Text = "unknown", Tone = MonzeTone.Warn, ShowQuickHelp = true }, options)
+        };
+
+        foreach (var card in cards)
+        {
+            Assert.True(MonzeBot.HasInteractiveComponents(card));
+            Assert.All(card.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
+            Assert.False(string.IsNullOrWhiteSpace(Parse(card.RawJson).GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString()));
+        }
+    }
+
+    [Fact]
+    public void Ai_loading_cards_reflect_the_requested_task_and_stay_public()
+    {
+        foreach (var (task, expectedTitle) in new[]
+        {
+            ("summary", "AI · Tóm tắt"),
+            ("translate", "AI · Dịch thuật"),
+            ("composer", "AI · Biên soạn"),
+            ("simplify", "AI · Đơn giản hóa"),
+            (null, "AI")
+        })
+        {
+            var loading = MonzeMessageBuilder.AiLoading(task);
+            var embed = Parse(loading.RawJson).GetProperty("embed")[0];
+            Assert.Equal(expectedTitle, embed.GetProperty("title").GetString());
+            Assert.Equal("Monze · AI", embed.GetProperty("footer").GetProperty("text").GetString());
+            Assert.False(MonzeBot.HasInteractiveComponents(loading));
+        }
     }
 
     [Fact]
