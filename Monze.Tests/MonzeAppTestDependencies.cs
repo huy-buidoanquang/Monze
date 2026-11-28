@@ -230,6 +230,37 @@ internal sealed class MonzeAppTestDependencies :
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        var grants = new Dictionary<long, HashSet<long>>();
+        for (var i = 0; i < RecordedRoleGrants.Count; i++)
+        {
+            var entry = RecordedRoleGrants[i];
+            if (entry.ClanId != clanId)
+            {
+                continue;
+            }
+
+            if (!grants.TryGetValue(entry.UserId, out var set))
+            {
+                set = new HashSet<long>();
+                grants[entry.UserId] = set;
+            }
+
+            set.Add(entry.RoleId);
+        }
+
+        var result = new Dictionary<long, IReadOnlySet<long>>(grants.Count);
+        foreach (var pair in grants)
+        {
+            result[pair.Key] = pair.Value;
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<long, IReadOnlySet<long>>>(result);
+    }
+
     public Task<long> CreateMeetingAsync(
         long clanId,
         long channelId,

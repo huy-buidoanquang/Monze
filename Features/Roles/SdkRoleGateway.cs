@@ -11,11 +11,19 @@ namespace Monze;
 public sealed class SdkRoleGateway : IMezonRoleGateway
 {
     private readonly SdkMezonClient _client;
+    private readonly IUserProfileRepository _userProfiles;
+    private readonly IRoleRepository _roles;
     private readonly ILogger _logger;
 
-    public SdkRoleGateway(SdkMezonClient client, ILogger logger)
+    public SdkRoleGateway(
+        SdkMezonClient client,
+        IUserProfileRepository userProfiles,
+        IRoleRepository roles,
+        ILogger logger)
     {
         _client = client;
+        _userProfiles = userProfiles;
+        _roles = roles;
         _logger = logger;
     }
 
@@ -29,19 +37,7 @@ public sealed class SdkRoleGateway : IMezonRoleGateway
             return false;
         }
 
-        var response = await _client.ListClanUsersAsync(
-            clanId,
-            new RequestOptions { SocketSendTimeout = 15_000 });
-        for (var i = 0; i < response.ClanUsers.Count; i++)
-        {
-            if (response.ClanUsers[i].User.Id == userId)
-            {
-                return true;
-            }
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return false;
+        return await _userProfiles.IsActiveMemberAsync(clanId, userId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<MemberRoleSnapshot>> ListMembersAsync(
@@ -53,33 +49,32 @@ public sealed class SdkRoleGateway : IMezonRoleGateway
             return Array.Empty<MemberRoleSnapshot>();
         }
 
-        var response = await _client.ListClanUsersAsync(
-            clanId,
-            new RequestOptions { SocketSendTimeout = 15_000 });
-        var members = new List<MemberRoleSnapshot>(response.ClanUsers.Count);
-        for (var i = 0; i < response.ClanUsers.Count; i++)
+        var roster = await _userProfiles.ListActiveMembersWithJoinTimeAsync(clanId, cancellationToken);
+        if (roster.Count == 0)
         {
-            var member = response.ClanUsers[i];
-            if (member.User.Id <= 0)
+            return Array.Empty<MemberRoleSnapshot>();
+        }
+
+        var grants = await _roles.ListGrantedRolesAsync(clanId, cancellationToken);
+        var members = new List<MemberRoleSnapshot>(roster.Count);
+        for (var i = 0; i < roster.Count; i++)
+        {
+            var entry = roster[i];
+            if (entry.UserId <= 0)
             {
                 continue;
             }
 
-            var roleIds = new HashSet<long>();
-            for (var roleIndex = 0; roleIndex < member.RoleId.Count; roleIndex++)
-            {
-                roleIds.Add(member.RoleId[roleIndex]);
-            }
-
-            var joinedAt = member.User.JoinTimeSeconds == 0
-                ? (DateTimeOffset?)null
-                : DateTimeOffset.FromUnixTimeSeconds(member.User.JoinTimeSeconds);
-            // ClanUserList has no bot flag (docs/mezon-net-handoff.md, clan roster
-            // bot identity); Monze can at least recognise itself (CAND-23).
-            members.Add(new MemberRoleSnapshot(member.User.Id, member.User.Id == _client.BotId, joinedAt, roleIds));
+            var roleIds = grants.TryGetValue(entry.UserId, out var set)
+                ? set
+                : (IReadOnlySet<long>)new HashSet<long>();
+            members.Add(new MemberRoleSnapshot(
+                entry.UserId,
+                entry.IsBot || entry.UserId == _client.BotId,
+                entry.JoinedAt,
+                roleIds));
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
         return members;
     }
 

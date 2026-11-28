@@ -178,6 +178,39 @@ public sealed class PostgresRoleRepository : IRoleRepository
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT user_id, role_id FROM role_grant WHERE clan_id = @clan;",
+            connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        var grants = new Dictionary<long, HashSet<long>>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var userId = reader.GetInt64(0);
+            var roleId = reader.GetInt64(1);
+            if (!grants.TryGetValue(userId, out var set))
+            {
+                set = new HashSet<long>();
+                grants[userId] = set;
+            }
+
+            set.Add(roleId);
+        }
+
+        var result = new Dictionary<long, IReadOnlySet<long>>(grants.Count);
+        foreach (var pair in grants)
+        {
+            result[pair.Key] = pair.Value;
+        }
+
+        return result;
+    }
+
     private static async Task<IReadOnlyList<AutoRoleRule>> ReadRoleRulesAsync(
         NpgsqlCommand command,
         CancellationToken cancellationToken)

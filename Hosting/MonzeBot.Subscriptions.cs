@@ -12,6 +12,7 @@ public sealed partial class MonzeBot
         client.ChannelUpdated += OnChannelUpdatedAsync;
         client.ChannelDeleted += OnChannelDeletedAsync;
         client.ClanUserAdded += EnqueueWelcomeAsync;
+        client.UserClanRemovedData += OnUserClanRemovedAsync;
         client.VoiceJoined += OnVoiceJoinedAsync;
         client.VoiceLeaved += OnVoiceLeavedAsync;
         client.VoiceEnded += OnVoiceEndedAsync;

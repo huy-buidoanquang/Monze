@@ -79,6 +79,14 @@ public sealed class RoleAreaTests
     public async Task Tenure_scan_assigns_after_the_threshold_and_never_to_a_holder()
     {
         await using var host = await E2EActions.StartAsync("role_tenure");
+        await SeedRosterMemberAsync(host, AdminId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, DateTimeOffset.UtcNow.AddDays(-1));
+        await host.ScalarAsync<int>(
+            "INSERT INTO role_grant(clan_id, role_id, user_id) VALUES (@clan, @role, @user) ON CONFLICT DO NOTHING RETURNING 1;",
+            ("clan", ClanId),
+            ("role", VeteranRoleId),
+            ("user", AdminId));
         var mark = await E2EOracles.MarkAsync(host);
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
@@ -90,16 +98,16 @@ public sealed class RoleAreaTests
         Assert.Contains("Đã lưu rule tenure cho role Veteran.", Answer(host, rule));
         Assert.Equal(new[] { MemberId }, first.AddedUserIds);
         Assert.Single(host.Recorder.Since(mark.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
-        Assert.Equal(new[] { MemberId }, await GrantsAsync(host, VeteranRoleId));
+        Assert.Equal(new[] { AdminId, MemberId }, await GrantsAsync(host, VeteranRoleId));
 
         var warp = await E2EOracles.MarkAsync(host);
-        host.World.AddMember(ClanId, Member2Id, joinedAt: DateTimeOffset.UtcNow.AddDays(-31));
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, DateTimeOffset.UtcNow.AddDays(-31));
         var second = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, warp.Sequence);
         await ScanQuietAsync(host);
         await E2EOracles.AssertAsync(host, warp, new ScenarioExpectation());
         Assert.Equal(new[] { Member2Id }, second.AddedUserIds);
         Assert.Single(host.Recorder.Since(warp.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
-        Assert.Equal(new[] { MemberId, Member2Id }, await GrantsAsync(host, VeteranRoleId));
+        Assert.Equal(new[] { AdminId, MemberId, Member2Id }, await GrantsAsync(host, VeteranRoleId));
         Assert.DoesNotContain(host.Recorder.Actions, static action => action.Kind == SimActionKind.RoleAssignment && action.AddedUserIds.Contains(AdminId));
     }
 
@@ -109,6 +117,7 @@ public sealed class RoleAreaTests
     public async Task A_failed_role_update_grants_nothing_and_the_next_scan_retries()
     {
         await using var host = await E2EActions.StartAsync("role_fail");
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
         host.Simulator.Faults.Fail(SimOperations.UpdateRole, MezonStatusCode.PermissionDenied, detail: "bot lacks manage-roles");
         var mark = await E2EOracles.MarkAsync(host);
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
@@ -135,10 +144,10 @@ public sealed class RoleAreaTests
     }
 
     /// <summary>
-    /// Regression for CAND-23 (Monze's part): the periodic scan applies a join
-    /// rule to the members it lists, and ListClanUsers carries no bot flag, so
-    /// Monze used to grant the role to itself. It now skips its own account;
-    /// other bots still need the platform's flag (docs/mezon-net-handoff.md).
+    /// Regression for CAND-23: the periodic scan reads the local roster
+    /// populated by ClanUserAdded (carrying is_bot), so neither Monze itself
+    /// nor any other observed bot is ever granted a role, and a removed member
+    /// is skipped too.
     /// </summary>
     [DbFact]
     [Req("REQ-ROLE-001")]
@@ -149,13 +158,16 @@ public sealed class RoleAreaTests
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
 
-        // An on-join rule is for members who join after it is set (CAND-22): Monze and a member
-        // join after it here without a join event (joins the bot missed), which the scan catches up on.
-        foreach (var userId in new[] { Member2Id, BotId })
-        {
-            var member = host.World.FindMember(ClanId, userId)!;
-            host.World.AddMember(ClanId, userId, member.ClanNick, DateTimeOffset.UtcNow.AddMinutes(1), member.RoleIds);
-        }
+        var future = DateTimeOffset.UtcNow.AddMinutes(1);
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, future);
+        await SeedRosterMemberAsync(host, BotId, isBot: true, future);
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, future);
+        await host.Inbound.UserRemovedAsync(ClanId, MemberId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;", ("clan", ClanId), ("user", MemberId)) == 1,
+            "removed member to be marked left");
+        await host.Inbound.UserAddedAsync(ClanId, OtherBotId, isBot: true);
 
         // The scan grants member by member; let it finish before checking that it stays quiet.
         await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, mark.Sequence);
@@ -168,8 +180,26 @@ public sealed class RoleAreaTests
             .ToList();
         Assert.Equal(new[] { Member2Id }, granted.Distinct());
         Assert.DoesNotContain(BotId, granted);
+        Assert.DoesNotContain(OtherBotId, granted);
+        Assert.DoesNotContain(MemberId, granted);
         Assert.DoesNotContain(BotId, await GrantsAsync(host, DeveloperRoleId));
+        Assert.DoesNotContain(OtherBotId, await GrantsAsync(host, DeveloperRoleId));
+        Assert.DoesNotContain(MemberId, await GrantsAsync(host, DeveloperRoleId));
     }
+
+    private static Task<int> SeedRosterMemberAsync(MonzeE2EHost host, long userId, bool isBot, DateTimeOffset joinedAt)
+        => host.ScalarAsync<int>(
+            """
+            INSERT INTO clan_user_profile(clan_id, user_id, is_bot, joined_at, left_at)
+            VALUES (@clan, @user, @is_bot, @joined_at, NULL)
+            ON CONFLICT (clan_id, user_id) DO UPDATE
+            SET is_bot = EXCLUDED.is_bot, joined_at = EXCLUDED.joined_at, left_at = NULL
+            RETURNING 1;
+            """,
+            ("clan", ClanId),
+            ("user", userId),
+            ("is_bot", isBot),
+            ("joined_at", joinedAt));
 
     /// <summary>Two scan intervals without a new assignment.</summary>
     private static async Task ScanQuietAsync(MonzeE2EHost host)

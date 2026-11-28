@@ -139,6 +139,40 @@ public sealed partial class InMemoryMonzeState
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var grants = new Dictionary<long, HashSet<long>>();
+            foreach (var key in _roleGrants.Keys)
+            {
+                if (key.ClanId != clanId)
+                {
+                    continue;
+                }
+
+                if (!grants.TryGetValue(key.UserId, out var set))
+                {
+                    set = new HashSet<long>();
+                    grants[key.UserId] = set;
+                }
+
+                set.Add(key.RoleId);
+            }
+
+            var result = new Dictionary<long, IReadOnlySet<long>>(grants.Count);
+            foreach (var pair in grants)
+            {
+                result[pair.Key] = pair.Value;
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<long, IReadOnlySet<long>>>(result);
+        }
+    }
+
     // role_rule JOIN clan_registry JOIN clan_settings: the rule is enabled,
     // the clan is active and a settings row exists with role_enabled. A clan
     // without a settings row therefore lists no rules even though

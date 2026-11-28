@@ -136,15 +136,12 @@ public sealed partial class MonzeApp
         await gate.WaitAsync(cancellationToken);
         try
         {
-            var members = await gateway.ListMembersAsync(clanId, cancellationToken);
-            for (var i = 0; i < members.Count; i++)
-            {
-                if (members[i].UserId == userId)
-                {
-                    await ApplyRulesToMemberAsync(clanId, members[i], rules, true, gateway, cancellationToken);
-                    return;
-                }
-            }
+            var granted = await _roles.ListGrantedRolesAsync(clanId, cancellationToken);
+            var existingRoles = granted.TryGetValue(userId, out var set)
+                ? set
+                : (IReadOnlySet<long>)new HashSet<long>();
+            var member = new MemberRoleSnapshot(userId, IsBot: false, JoinedAt: _time.GetUtcNow(), RoleIds: existingRoles);
+            await ApplyRulesToMemberAsync(clanId, member, rules, true, gateway, cancellationToken);
         }
         finally
         {

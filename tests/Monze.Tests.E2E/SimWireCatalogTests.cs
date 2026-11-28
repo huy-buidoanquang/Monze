@@ -66,8 +66,6 @@ public sealed partial class SimWireCatalogTests
         ["GetChannelDetailAsync"] = [SimOperations.ListChannelDetail],
         ["ListChannelDescsAsync"] = [SimOperations.ListChannelDescs],
         ["LoadChannelsAsync"] = [SimOperations.ListChannelDescs],
-        ["ListClanUsersAsync"] = [SimOperations.ListClanUsers],
-        ["ListChannelMessagesAsync"] = [SimOperations.ListChannelMessages],
         ["ListChannelVoiceUsersAsync"] = [SimOperations.ListChannelVoiceUsers],
         ["ListRolesAsync"] = [SimOperations.ListRoles],
         ["UpdateRoleAsync"] = [SimOperations.UpdateRole],
@@ -91,6 +89,7 @@ public sealed partial class SimWireCatalogTests
         ["MessageButtonClicked"] = nameof(SimPushKind.MessageButtonClicked),
         ["DropdownBoxSelected"] = nameof(SimPushKind.DropdownBoxSelected),
         ["ClanUserAdded"] = nameof(SimPushKind.AddClanUserEvent),
+        ["UserClanRemovedData"] = nameof(SimPushKind.UserClanRemovedEvent),
         ["VoiceJoined"] = nameof(SimPushKind.VoiceJoinedEvent),
         ["VoiceLeaved"] = nameof(SimPushKind.VoiceLeavedEvent),
         ["VoiceEnded"] = nameof(SimPushKind.VoiceEndedEvent),
@@ -193,6 +192,7 @@ public sealed partial class SimWireCatalogTests
         client.MessageButtonClicked += evt => Done(() => Hit(SimPushKind.MessageButtonClicked, ((MessageButtonClickedResponse)evt) is { ButtonId: "probe_button", UserId: SmokeWorld.MemberId } click && click.MessageId == botMessage));
         client.DropdownBoxSelected += evt => Done(() => Hit(SimPushKind.DropdownBoxSelected, ((DropdownBoxSelectedResponse)evt) is { SelectboxId: "probe_select" } select && select.Values.Single() == "b"));
         client.ClanUserAdded += evt => Done(() => Hit(SimPushKind.AddClanUserEvent, ((AddClanUserEventResponse)evt) is { ClanId: SmokeWorld.ClanId } added && added.User.UserId == newUser));
+        client.UserClanRemovedData += evt => Done(() => Hit(SimPushKind.UserClanRemovedEvent, evt.ClanId == SmokeWorld.ClanId && evt.UserIds.Contains(newUser)));
         client.VoiceJoined += evt => Done(() => Hit(SimPushKind.VoiceJoinedEvent, ((VoiceJoinedEventResponse)evt) is { VoiceChannelId: SmokeWorld.VoiceId, UserId: SmokeWorld.MemberId }));
         client.VoiceLeaved += evt => Done(() => Hit(SimPushKind.VoiceLeavedEvent, ((VoiceLeavedEventResponse)evt) is { VoiceChannelId: SmokeWorld.VoiceId, VoiceUserId: SmokeWorld.MemberId }));
         client.VoiceEnded += evt => Done(() => Hit(SimPushKind.VoiceEndedEvent, ((VoiceEndedEventResponse)evt).VoiceChannelId == SmokeWorld.VoiceId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -209,6 +209,7 @@ public sealed partial class SimWireCatalogTests
                 SimPushKind.MessageButtonClicked => await inbound.ClickButtonAsync(SmokeWorld.ClanId, SmokeWorld.GeneralId, botMessage, SmokeWorld.MemberId, "probe_button"),
                 SimPushKind.DropdownBoxSelected => await inbound.SelectDropdownAsync(SmokeWorld.ClanId, SmokeWorld.GeneralId, botMessage, SmokeWorld.MemberId, "probe_select", ["b"]),
                 SimPushKind.AddClanUserEvent => await inbound.UserAddedAsync(SmokeWorld.ClanId, newUser),
+                SimPushKind.UserClanRemovedEvent => await inbound.UserRemovedAsync(SmokeWorld.ClanId, newUser),
                 SimPushKind.VoiceJoinedEvent => await inbound.VoiceJoinAsync(SmokeWorld.ClanId, SmokeWorld.VoiceId, SmokeWorld.MemberId),
                 SimPushKind.VoiceLeavedEvent => await inbound.VoiceLeaveAsync(SmokeWorld.ClanId, SmokeWorld.VoiceId, SmokeWorld.MemberId),
                 SimPushKind.VoiceEndedEvent => await inbound.VoiceEndAsync(SmokeWorld.ClanId, SmokeWorld.VoiceId),
@@ -270,10 +271,19 @@ public sealed partial class SimWireCatalogTests
         var client = probe.Client;
         var simulator = probe.Simulator;
 
-        simulator.Faults.Fail(SimOperations.ListClanUsers, MezonStatusCode.Unavailable);
-        var failure = await Assert.ThrowsAsync<MezonApiException>(() => client.ListClanUsersAsync(SmokeWorld.ClanId));
+        // F-122: bot-blocked APIs fail closed with HTTP 403 by default.
+#pragma warning disable CS0618
+        var blockedUsers = await Assert.ThrowsAsync<MezonApiException>(() => client.ListClanUsersAsync(SmokeWorld.ClanId));
+        Assert.Equal(403, blockedUsers.RawCode);
+        var blockedMessages = await Assert.ThrowsAsync<MezonApiException>(() => client.ListChannelMessagesAsync(SmokeWorld.ClanId, SmokeWorld.GeneralId));
+        Assert.Equal(403, blockedMessages.RawCode);
+#pragma warning restore CS0618
+
+        simulator.Faults.Fail(SimOperations.ListRoles, MezonStatusCode.Unavailable);
+        var failure = await Assert.ThrowsAsync<MezonApiException>(() => client.ListRolesAsync(new RoleListEventParams(clanId: SmokeWorld.ClanId)));
         Assert.Equal(MezonStatusCode.Unavailable, failure.StatusCode);
-        Assert.Equal(3, (await client.ListClanUsersAsync(SmokeWorld.ClanId)).ClanUsers.Count);
+        var roles = await client.ListRolesAsync(new RoleListEventParams(clanId: SmokeWorld.ClanId));
+        Assert.Equal(SmokeWorld.ClanId, roles.ClanId);
 
         simulator.Faults.DropResponse(SimOperations.ListRoles);
         await Assert.ThrowsAsync<TimeoutException>(() => client.ListRolesAsync(new RoleListEventParams(clanId: SmokeWorld.ClanId)));

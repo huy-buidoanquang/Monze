@@ -53,4 +53,28 @@ public sealed class AvatarAreaTests
         Assert.DoesNotContain(profiles, static row => (long)row[0]! == OtherClanId && (long)row[1]! == MemberId);
         Assert.Contains(profiles, static row => (long)row[0]! == ClanId && (long)row[1]! == MemberId);
     }
+
+    [DbFact]
+    [Req("REQ-AVA-001")]
+    [Covers("msg:AvatarReplyRequired")]
+    public async Task Avatar_reply_message_resolves_the_replied_sender_from_references_without_blocked_apis()
+    {
+        await using var host = await E2EActions.StartAsync("avatar_reply");
+        var mark = await E2EOracles.MarkAsync(host);
+
+        var original = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "chào mọi người"));
+        var replyOk = await E2EActions.CommandAsync(host, GeneralId, Member2Id, "*avatar reply message", replyTo: original.MessageId);
+        var replyMissing = await E2EActions.CommandAsync(host, GeneralId, Member2Id, "*avatar reply message");
+
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
+            (original, ResponseKind.None),
+            (replyOk, ResponseKind.Reply),
+            (replyMissing, ResponseKind.Reply)));
+        var card = E2EContent.Parse(E2EActions.NewMessageAfter(host, replyOk, GeneralId));
+        var embed = Assert.Single(card.Embeds!);
+        Assert.Equal("Avatar", embed.Title);
+        Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
+        Assert.Equal(MemberAvatar, embed.Image?.Url);
+        Assert.Contains(MonzeMessages.AvatarReplyRequired, E2EContent.Visible(E2EActions.NewMessageAfter(host, replyMissing, GeneralId)));
+    }
 }

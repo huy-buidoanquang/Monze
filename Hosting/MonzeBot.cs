@@ -24,6 +24,7 @@ public sealed partial class MonzeBot : BackgroundService
     private readonly IClanRegistryRepository _clans;
     private readonly IAuthorizationRepository _authorization;
     private readonly IWelcomeRepository _welcome;
+    private readonly IRoleRepository _roles;
     private readonly IMeetingRepository _meeting;
     private readonly IScheduledMeetingRepository _scheduledMeeting;
     private readonly ISchedulingRepository _scheduling;
@@ -73,6 +74,7 @@ public sealed partial class MonzeBot : BackgroundService
     private long _welcomePendingWriters;
     private long _outboxInFlight;
     private int _commandsInFlight;
+    private long _botId;
     private SqliteMessageStore? _messages;
 
     public MonzeBot(
@@ -81,6 +83,7 @@ public sealed partial class MonzeBot : BackgroundService
         IClanRegistryRepository clans,
         IAuthorizationRepository authorization,
         IWelcomeRepository welcome,
+        IRoleRepository roles,
         IMeetingRepository meeting,
         IScheduledMeetingRepository scheduledMeeting,
         ISchedulingRepository scheduling,
@@ -108,6 +111,7 @@ public sealed partial class MonzeBot : BackgroundService
         _clans = clans;
         _authorization = authorization;
         _welcome = welcome;
+        _roles = roles;
         _meeting = meeting;
         _scheduledMeeting = scheduledMeeting;
         _scheduling = scheduling;
@@ -210,6 +214,7 @@ public sealed partial class MonzeBot : BackgroundService
             return;
         }
 
+        _botId = botId;
         var directory = _configuration["Monze:SqliteDirectory"] ?? "data";
         Directory.CreateDirectory(directory);
         var path = SqliteMessageStorePaths.ResolveDatabasePath(
@@ -220,7 +225,7 @@ public sealed partial class MonzeBot : BackgroundService
 
         var options = CreateClientOptions(_configuration, botId, token, _clientCustomization);
         await using var client = new MezonClient(options);
-        _app.AttachRoleGateway(new SdkRoleGateway(client, _logger));
+        _app.AttachRoleGateway(new SdkRoleGateway(client, _userProfiles, _roles, _logger));
         ConfigureCommands(client);
         ConfigureInteractions(client);
         SubscribeRealtimeEvents(client);
@@ -359,6 +364,14 @@ public sealed partial class MonzeBot : BackgroundService
                 1,
                 100),
             SocketHandlerTimeoutInMilliseconds = null,
+            MessageCacheCapacity = Math.Clamp(
+                configuration.GetValue("Mezon:MessageCacheCapacity", 16),
+                0,
+                10_000),
+            AgentSseIdleTimeoutSeconds = Math.Clamp(
+                configuration.GetValue("Mezon:AgentSse:IdleTimeoutSeconds", 45),
+                1,
+                3600),
             DefaultRatelimitCallback = MonzeMetrics.RecordUpstreamRateLimit
         };
         customization?.Configure(options);

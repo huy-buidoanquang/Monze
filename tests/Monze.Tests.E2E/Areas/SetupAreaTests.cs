@@ -19,6 +19,11 @@ public sealed class SetupAreaTests
     public async Task Owner_adds_and_removes_a_delegate()
     {
         await using var host = await E2EActions.StartAsync("setup_owner");
+        await host.Inbound.UserAddedAsync(ClanId, AdminId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NULL;", ("clan", ClanId), ("user", AdminId)) == 1,
+            "admin member to be recorded in local roster");
         var mark = await E2EOracles.MarkAsync(host);
 
         var add = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*setup admin add @admin", [AdminId]);
@@ -71,6 +76,34 @@ public sealed class SetupAreaTests
         Assert.Contains(MonzeMessages.OwnerAlreadyAdmin, Answer(host, self));
         Assert.Contains(MonzeMessages.DelegateMustBeClanMember, Answer(host, outsider));
         Assert.Equal(1L, await DelegatesAsync(host));
+    }
+
+    [DbFact]
+    [Req("REQ-SETUP-001")]
+    public async Task A_member_removed_from_the_clan_is_refused_as_delegate()
+    {
+        await using var host = await E2EActions.StartAsync("setup_removed");
+        await host.Inbound.UserAddedAsync(ClanId, Member2Id);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NULL;", ("clan", ClanId), ("user", Member2Id)) == 1,
+            "member2 to be recorded in local roster");
+        await host.Inbound.UserRemovedAsync(ClanId, Member2Id);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;", ("clan", ClanId), ("user", Member2Id)) == 1,
+            "member2 removal to be recorded in local roster");
+
+        var mark = await E2EOracles.MarkAsync(host, snapshot: true);
+        var addRemoved = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*setup admin add @member2", [Member2Id]);
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
+        {
+            Inputs = ScenarioExpectation.Of((addRemoved, ResponseKind.Reply)).Inputs,
+            Unauthorized = true
+        });
+        Assert.Contains(MonzeMessages.DelegateMustBeClanMember, Answer(host, addRemoved));
+        Assert.Equal(0L, await DelegatesAsync(host));
     }
 
     private static string Answer(MonzeE2EHost host, Monze.Simulator.SimPush command)

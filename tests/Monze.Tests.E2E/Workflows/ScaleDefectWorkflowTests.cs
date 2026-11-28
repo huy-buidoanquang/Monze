@@ -35,7 +35,7 @@ public sealed class ScaleDefectWorkflowTests(ITestOutputHelper output)
         await E2EOracles.AssertAsync(host, setup, ScenarioExpectation.Of((otherOn, ResponseKind.Ephemeral)));
 
         var mark = await E2EOracles.MarkAsync(host);
-        host.Simulator.Faults.Delay(SimOperations.ListClanUsers, TimeSpan.FromSeconds(4));
+        host.Simulator.Faults.Delay(SimOperations.ListRoles, TimeSpan.FromSeconds(4));
         await host.Inbound.UserAddedAsync(ClanId, JoinerId);
 
         // The SDK dispatches pushes without ordering; join B once A's welcome is under way.
@@ -98,6 +98,35 @@ public sealed class ScaleDefectWorkflowTests(ITestOutputHelper output)
             Assert.Equal(clans, session.JoinedClans.Count);
         });
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((on, ResponseKind.Ephemeral)));
+        await E2EOracles.AssertInvariantsAsync(host);
+    }
+
+    [DbFact]
+    [Req("REQ-CONN-001")]
+    public async Task A_bot_in_150_clans_discovers_all_clans_when_server_paginates_DEF_06()
+    {
+        const int clans = 150;
+        const long firstClan = 1_840_000_000_300_000_000L;
+        const long firstChannel = 1_840_000_000_400_000_000L;
+        var world = new SimWorld()
+            .WithBot(BotId, "monze-area", E2ECanaries.MezonToken, "Monze")
+            .User(OwnerId, "owner", "Clan Owner");
+        for (var i = 0; i < clans; i++)
+        {
+            world.Clan(firstClan + i, $"Paged Clan {i:000}", OwnerId)
+                .TextChannel(firstChannel + i, "general");
+        }
+
+        await using var host = await E2EActions.StartAsync(
+            "wf_def06_paged",
+            world,
+            simulatorOptions: new MezonSimulatorOptions { SupportsClanPagination = true });
+        var session = Assert.Single(host.OwnSessions);
+        var registered = await host.ScalarAsync<long>("SELECT count(*) FROM clan_registry;");
+
+        Assert.Equal(clans, registered);
+        Assert.Equal(clans, session.JoinedClans.Count);
+        Assert.DoesNotContain(host.Logs.Entries, static entry => entry.Message.StartsWith("Mezon clan discovery returned the server's cap", StringComparison.Ordinal));
         await E2EOracles.AssertInvariantsAsync(host);
     }
 }

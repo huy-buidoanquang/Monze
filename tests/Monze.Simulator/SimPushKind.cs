@@ -19,6 +19,9 @@ public enum SimPushKind
     /// <summary>AddClanUserEvent, raised as MezonClient.ClanUserAdded.</summary>
     AddClanUserEvent,
 
+    /// <summary>UserClanRemovedEvent, raised as MezonClient.UserClanRemovedData.</summary>
+    UserClanRemovedEvent,
+
     /// <summary>VoiceJoinedEvent, raised as MezonClient.VoiceJoined.</summary>
     VoiceJoinedEvent,
 

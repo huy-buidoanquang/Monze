@@ -25,7 +25,15 @@ public sealed class OutboxDeliveryFailureTests
         { new MezonApiException(MezonStatusCode.NotFound), nameof(OutboxFailureKind.Rejected) },
         { new MezonApiException(MezonStatusCode.InvalidArgument), nameof(OutboxFailureKind.Rejected) },
         { new MezonApiException(MezonStatusCode.ResourceExhausted), nameof(OutboxFailureKind.Retryable) },
-        { new MezonApiException(MezonStatusCode.Unavailable), nameof(OutboxFailureKind.Retryable) }
+        { new MezonApiException(MezonStatusCode.Unavailable), nameof(OutboxFailureKind.Retryable) },
+        { MezonApiException.FromSocketResponse(400, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Rejected) },
+        { MezonApiException.FromSocketResponse(401, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Rejected) },
+        { MezonApiException.FromSocketResponse(403, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Rejected) },
+        { MezonApiException.FromSocketResponse(404, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Rejected) },
+        { MezonApiException.FromSocketResponse(429, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Retryable) },
+        { MezonApiException.FromSocketResponse(500, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Retryable) },
+        { MezonApiException.FromSocketResponse(503, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Retryable) },
+        { MezonApiException.FromSocketResponse(504, "ChannelMessageSend", ReadOnlyMemory<byte>.Empty), nameof(OutboxFailureKind.Uncertain) }
     };
 
     [Theory]

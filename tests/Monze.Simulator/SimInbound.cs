@@ -228,6 +228,30 @@ public sealed class SimInbound
             Draft(SimPushKind.AddClanUserEvent, clanId, 0, 0, userId));
     }
 
+    /// <summary>One or more users are removed from or leave the clan.</summary>
+    public Task<SimPush> UserRemovedAsync(long clanId, params long[] userIds)
+    {
+        if (World.FindClan(clanId) is null)
+        {
+            throw new ArgumentException($"Clan {clanId} does not exist.", nameof(clanId));
+        }
+
+        var removed = new UserClanRemoved { ClanId = clanId };
+        foreach (var userId in userIds)
+        {
+            World.RemoveMember(clanId, userId);
+            removed.UserIds.Add(userId);
+        }
+
+        var botId = World.Bot.Id;
+        var includesBot = userIds.Contains(botId);
+        return _simulator.PushAsync(
+            SimPushKind.UserClanRemovedEvent,
+            new Envelope { UserClanRemovedEvent = removed },
+            session => includesBot || session.HasJoinedClan(clanId),
+            Draft(SimPushKind.UserClanRemovedEvent, clanId, 0, 0, userIds.FirstOrDefault()));
+    }
+
     /// <summary>A member enters a voice room.</summary>
     public Task<SimPush> VoiceJoinAsync(long clanId, long channelId, long userId)
     {

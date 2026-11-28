@@ -277,6 +277,29 @@ public sealed partial class MonzeBot
                 return;
             }
 
+            if (_messages is not null)
+            {
+                try
+                {
+                    await _messages.UpsertMessageAsync(
+                        new Mezon.Net.Sdk.Caching.Sqlite.MessageSnapshot
+                        {
+                            MessageId = ackMessageId,
+                            ChannelId = item.ChannelId,
+                            ClanId = channel.ClanId,
+                            SenderId = client.BotId,
+                            Content = content.ToJson(),
+                            CreateTimeSeconds = _time.GetUtcNow().ToUnixTimeSeconds()
+                        },
+                        ackMessageId,
+                        CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Local outbox observation write failed for outbox {OutboxId}.", item.Id);
+                }
+            }
+
             await TryCompleteOutboxAsync(
                 item.Id,
                 item.LeaseToken,

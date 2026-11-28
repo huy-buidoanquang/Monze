@@ -11,4 +11,5 @@ public interface IRoleRepository
     Task<bool> SetRoleRuleAsync(long clanId, long actorUserId, long roleId, RoleRuleKind kind, string? conditionValue, CancellationToken cancellationToken);
     Task<bool> RemoveRoleRuleAsync(long clanId, long actorUserId, long roleId, RoleRuleKind kind, CancellationToken cancellationToken);
     Task RecordRoleGrantAsync(long clanId, long roleId, long userId, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(long clanId, CancellationToken cancellationToken);
 }
