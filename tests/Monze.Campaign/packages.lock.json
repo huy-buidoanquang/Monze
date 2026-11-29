@@ -53,21 +53,21 @@
       },
       "Mezon.Net.Client": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "aVU5WNh4u7aKz1vB6IoqADbQ7zhavx539dgdWuWSdNVfUs3z38tIuKw6Ee6aHt6B2EodTcqVe4NvuaSkLY8HCQ==",
+        "resolved": "2.1.0",
+        "contentHash": "Q24nz+LjjdajHYLXa0Wy+3CRvGsq/kBJYUfiieqEbJ7WVnhGwz0qL3YSG/u1kzF7idkFC7YooPq/Nnolf3OqGw==",
         "dependencies": {
           "Grpc.Core.Api": "2.76.0",
           "JetBrains.Annotations": "2025.2.0",
-          "Mezon.Net.Core": "1.12.0",
-          "Mezon.Net.Transport": "1.12.0",
+          "Mezon.Net.Core": "2.1.0",
+          "Mezon.Net.Transport": "2.1.0",
           "Newtonsoft.Json": "13.0.4",
           "System.IdentityModel.Tokens.Jwt": "8.12.1"
         }
       },
       "Mezon.Net.Core": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "hHa8j1pMHwazpoSkcjW19PoEjnVZLBm8kXM55SGCfdGApKAhZPMGjlfMi/LZeB05d47GCjaPO0tq5iw3fKHCVQ==",
+        "resolved": "2.1.0",
+        "contentHash": "PAfVtSquS+kFxl5i/nI7YK+2sn/E7nTSyzJ5uynBVmMXwDvKVaRfggqF5KXYb99GRt+aiUK9KYO6P3Z9+1juZA==",
         "dependencies": {
           "Google.Api.CommonProtos": "2.17.0",
           "Google.Protobuf": "3.33.2",
@@ -78,8 +78,8 @@
       },
       "Mezon.Net.Mmn": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "pCE41aREMcuQ+s47i8qYUxyqYsRvd1p/e0QVNd2di+B6HJcUXvxy9tk7Tmc9QA/a1oKlYImVPI0s6ijC8m4oQQ==",
+        "resolved": "2.1.0",
+        "contentHash": "4cRku4c+3F0u0c712J//8iBq9JErdPK3VMc1OXD1ZNsWlq9bQtEckbaFkMLwQcqHXe/l26t7ykU8QXyBEIZnNA==",
         "dependencies": {
           "BouncyCastle.Cryptography": "2.6.2",
           "Google.Protobuf": "3.33.2",
@@ -89,26 +89,26 @@
       },
       "Mezon.Net.Sdk": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "f4gVTN4/UGTWfA4Sc/cpPSqc14FkZNU7MkRDqOMx81Xgu22Mz8LLHSBe9YeXhBmRiIP4xnXR7d4lbKL0JDE1qA==",
+        "resolved": "2.1.0",
+        "contentHash": "eEpWaLcQPFF4vEI5DrTZ/8w9ibSdrn1P9yjKzrL94V7fR06I7TiaizWG53ZEg3GvTT1kt8dcvwHC6JQdwr9RgA==",
         "dependencies": {
-          "Mezon.Net.Client": "1.12.0",
-          "Mezon.Net.Mmn": "1.12.0"
+          "Mezon.Net.Client": "2.1.0",
+          "Mezon.Net.Mmn": "2.1.0"
         }
       },
       "Mezon.Net.Sdk.Caching.Redis": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "yOrVFprC1D2gVbU29yn36i97ajphIP2HYzCFytRKZ3SjvXTA+W/lz7YP1Ielf6LQP9SjkIi3nXvZZ+RgK0QCpA==",
+        "resolved": "2.1.0",
+        "contentHash": "aKBNgTS6CR997XzHikyEF0DB7kbOnYrC+f7Kcl9EDZpKr5WtuiYZIT8PC9EgAWyh6L8t4BHfKIiq0oAJWoewGQ==",
         "dependencies": {
-          "Mezon.Net.Sdk": "1.12.0",
+          "Mezon.Net.Sdk": "2.1.0",
           "StackExchange.Redis": "2.8.31"
         }
       },
       "Mezon.Net.Sdk.Caching.Sqlite": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "nwkJgevq3ydav07Yfl6JP3Sbj7jkc0/wEhz+cJnKprhrTRbKC4NOgwICnCSVdpQv7Pdrix4fiwt8QgphtEfVwg==",
+        "resolved": "2.1.0",
+        "contentHash": "6IMBVuyl+tlZfK9LVkpfHkAA9vFwAm85Yvyd4kbGOzbx9ZVkWNwtN3muBLs0nC2TWos1oyc3OTOu1nDD5E6CVw==",
         "dependencies": {
           "Microsoft.Data.Sqlite": "10.0.1",
           "SQLitePCLRaw.bundle_e_sqlite3": "2.1.13"
@@ -116,10 +116,10 @@
       },
       "Mezon.Net.Transport": {
         "type": "Transitive",
-        "resolved": "1.12.0",
-        "contentHash": "+mbjigGCfmtcWtakvzd+k+kJn+h7//EvAdih9rZ0rSu0Vidf+qmvYFPNHC0G1sSx+ibwVKilRFxggdctXmITZg==",
+        "resolved": "2.1.0",
+        "contentHash": "koKOVqzkZkPEQpotDesbMpBP3dg1i5NLz1BEYhtiX0A7LBjTdrL/7GE9MzXhRPS2SXb3zbAIwc+NDPsTpau+XQ==",
         "dependencies": {
-          "Mezon.Net.Core": "1.12.0"
+          "Mezon.Net.Core": "2.1.0"
         }
       },
       "Microsoft.Data.Sqlite": {
@@ -249,9 +249,9 @@
       "monze": {
         "type": "Project",
         "dependencies": {
-          "Mezon.Net.Sdk": "[1.12.0, )",
-          "Mezon.Net.Sdk.Caching.Redis": "[1.12.0, )",
-          "Mezon.Net.Sdk.Caching.Sqlite": "[1.12.0, )",
+          "Mezon.Net.Sdk": "[2.1.0, )",
+          "Mezon.Net.Sdk.Caching.Redis": "[2.1.0, )",
+          "Mezon.Net.Sdk.Caching.Sqlite": "[2.1.0, )",
           "Monze.Infrastructure": "[1.0.0, )",
           "SQLitePCLRaw.lib.e_sqlite3": "[3.53.3, )"
         }
@@ -268,9 +268,9 @@
       "monze.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Mezon.Net.Sdk": "[1.12.0, )",
-          "Mezon.Net.Sdk.Caching.Redis": "[1.12.0, )",
-          "Mezon.Net.Sdk.Caching.Sqlite": "[1.12.0, )",
+          "Mezon.Net.Sdk": "[2.1.0, )",
+          "Mezon.Net.Sdk.Caching.Redis": "[2.1.0, )",
+          "Mezon.Net.Sdk.Caching.Sqlite": "[2.1.0, )",
           "Monze.Application": "[1.0.0, )",
           "Npgsql": "[10.0.0, )",
           "SQLitePCLRaw.lib.e_sqlite3": "[3.53.3, )",

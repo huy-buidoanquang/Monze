@@ -296,12 +296,12 @@ Event capacity and waitlist are transactionally enforced; the PostgreSQL integra
      `429` responses with backoff. Load V1 stages remain `KNOWN_GAP DEF-13` until production
      rate-limit quotas or multi-connection sharding are defined.
 2. **Per-channel FIFO ordering ceiling (`CAND-20`, `Mezon.Net` `ChannelSendQueue`):**
-   - `Mezon.Net` (`1.12.0`) intentionally serializes send, update, and reply operations per
+   - `Mezon.Net` (`2.1.0`) intentionally serializes send, update, and reply operations per
      channel behind a `SemaphoreSlim(1)` to guarantee strict FIFO ordering.
    - Throughput into a single channel is therefore capped at `1 / ack_RTT` messages/second
      (e.g., ~33 msg/s at 30 ms ack RTT); overall outbox throughput scales across distinct
      target channels (`KNOWN_GAP CAND-20` on single-channel / low-channel-count bursts).
-3. **Per-channel message cache memory bound (`CAND-31`, `Mezon.Net 1.12.0` + Monze):**
+3. **Per-channel message cache memory bound (`CAND-31`, `Mezon.Net 2.1.0` + Monze):**
    - Monze sets `Mezon:MessageCacheCapacity = 16` (independent of `CacheCapacity` used for
      clans/channels/roles/users), keeping per-channel in-memory message retention bounded
      while `SqliteMessageStore` handles local reply-window history (`F-122`).

@@ -1,10 +1,10 @@
 # Mezon.Net handoff
 
 Monze now targets `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis`, and
-`Mezon.Net.Sdk.Caching.Sqlite` at `1.12.0` (built and verified from local
+`Mezon.Net.Sdk.Caching.Sqlite` at `2.1.0` (built and verified from local
 `Mezon.Net` branch `feat/monze-sdk-enablers` pending NuGet publication).
 
-## What `Mezon.Net 1.12.0` delivers for Monze
+## What `Mezon.Net 2.1.0` delivers for Monze
 
 1. **`CAND-31` — Independent per-channel message cache cap (`MezonClientOptions.MessageCacheCapacity`):**
    - `Channel.Messages` now uses `MessageCacheCapacity` (defaulting to `CacheCapacity` when unset) instead of sharing `CacheCapacity` with clan/channel/role/user caches.
@@ -15,7 +15,7 @@ Monze now targets `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis`, and
    - `SqliteMessageStore` provides `GetMessagesInRangeAsync` and `GetMessageByIdAsync` for local reply-window history (`*ai`) without `ListChannelMessagesAsync`.
 3. **`DEF-08` — `AgentSseManager` idle detection and `Last-Event-ID` resume:**
    - Adds optional keepalive-derived idle timeout (`IdleTimeout`) and `Last-Event-ID` header on reconnect.
-   - Monze currently retains `Infrastructure/Agent/AgentEventStream.cs` (which also persists the cursor to disk across restarts) until the published `1.12.0` package is validated against the live Agent server.
+   - Monze currently retains `Infrastructure/Agent/AgentEventStream.cs` (which also persists the cursor to disk across restarts) until the published `2.1.0` package is validated against the live Agent server.
 4. **`CAND-20` — Documented 1/RTT per-channel FIFO ceiling:**
    - `ChannelSendQueue` documents its intentional `SemaphoreSlim(1)` single-message-in-flight per-channel ordering guarantee (at most 1 send/update/reply per ack RTT per channel).
 
@@ -30,7 +30,7 @@ The following older items from the `1.6.2` handoff still require separate upstre
 5. Cancel correlation timeout timers after successful completion.
 6. Fix ChannelSendQueue prune/dispose races.
 7. Verify SQLite write pump backpressure under sustained load (pump continuation after failed batch was fixed in `1.7.0`, `CAND-18`).
-8. Repeat Agent SSE reconnect soak against the published `1.12.0` package and live Agent server.
+8. Repeat Agent SSE reconnect soak against the published `2.1.0` package and live Agent server.
 9. Avoid eager nested message decoding when the consumer does not need it.
 10. Add benchmarks for frame decode, event bursts, cache hits, reconnect soak and idle memory.
 11. Expose a clan-wide voice occupancy snapshot, or a bounded equivalent, so meeting selection does not need one API request per voice channel after reconnect.
@@ -45,8 +45,8 @@ Builder extensions now reject names already owned by typed root, embed, field or
 - Unknown future root properties remain available through the raw extension path. This is intentional so the 1.5.1 builder does not silently discard server fields that were not present in the reviewed UI contract.
 
 The current package gate is satisfied at restore/build level: all Monze package
-references and lock files resolve to `1.12.0` (verified locally; publish `Mezon.Net`
-`1.12.0` to NuGet before CI restore from public feeds). Live canary and full-stack
+references and lock files resolve to `2.1.0` (verified locally; publish `Mezon.Net`
+`2.1.0` to NuGet before CI restore from public feeds). Live canary and full-stack
 performance remain separate gates.
 
 ## Interaction actor boundary (`CAND-19`)
@@ -54,7 +54,7 @@ performance remain separate gates.
 In mezon-api `bcc6e172` (and `origin/develop` before the `CAND-19` fix),
 `MessageButtonClick` forwards the client's `user_id` unchanged; only
 `DropdownBoxSelected` replaces it with the authenticated request-context user
-(`server/api_interactive_message.go:10-45`). Mezon.Net `v1.7.0+` (including `1.12.0`)
+(`server/api_interactive_message.go:10-45`). Mezon.Net `v1.7.0+` (including `2.1.0`)
 marks button actors as client-supplied. Monze accepts a private click only on the
 exact ephemeral message it sent to that user. A `mezon-api` fix branch
 (`fix/button-click-actor-id`) overwrites `in.UserId` from session context; once
@@ -81,7 +81,7 @@ calls `ListClanUsersAsync`:
 - Realtime `ClanUserAdded` carries `UserProfileRedis.IsBot`; observed bot flags are
   persisted in `clan_member_roster` and checked by periodic role-tenure evaluation so
   known bot accounts are skipped while eligible humans are evaluated.
-- `UserClanRemovedData` (SDK `1.12.0`) removes departed members from the local roster
+- `UserClanRemovedData` (SDK `2.1.0`) removes departed members from the local roster
   so tenure scans do not evaluate users who have left the clan.
 - `Monze.Simulator` enforces `EnforceBotApiAllowlist = true` by default to prevent
   regressions back to `ListChannelMessagesAsync` or `ListClanUsersAsync`.

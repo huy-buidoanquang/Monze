@@ -6,7 +6,7 @@ on its own. Each entry names the upstream source, the evidence, the Monze test
 that reproduces it, what Monze does in the meantime and when the Monze side can
 change. Original sources were read at Mezon.Net `v1.6.2` / `v1.7.0`, mezon-api
 `bcc6e172` and the mezon-proto-server working tree of 2026-10-09; status notes
-below reflect the `Mezon.Net 1.12.0` + upstream `mezon-api` fix branches prepared
+below reflect the `Mezon.Net 2.1.0` + upstream `mezon-api` fix branches prepared
 on 2026-11-29.
 
 ## 1. Button click actor is client-supplied (CAND-19, P0, mezon-api)
@@ -27,10 +27,10 @@ on 2026-11-29.
   - `PrivateInteractionDecisionTableTests` (G32, row "R2 message binding, owner id forged")
 - **Upstream fix:** set `UserId` from `ctx.UserValue(ctxUserIDKey{})` as the
   dropdown handler does (implemented on `fix/button-click-actor-id`).
-- **Mezon.Net side:** `v1.7.0`–`v1.12.0` mark button actors as client-supplied, so
+- **Mezon.Net side:** `v1.7.0`–`v2.1.0` mark button actors as client-supplied, so
   `RequireServerAuthenticatedActor()` rejects them. Once the server fix is deployed,
   a follow-up SDK release can mark them server-authenticated again.
-- **Monze on `1.7.0`–`1.12.0`:** by the user's decision, private buttons no
+- **Monze on `1.7.0`–`2.1.0`:** by the user's decision, private buttons no
   longer require a server-authenticated actor. The message binding above is the
   only check, as it effectively was on `1.6.2`.
 - **Monze change after the server fix is deployed and a release restores trust:**
@@ -94,11 +94,11 @@ on 2026-11-29.
 
 ## 4. Agent SSE: no idle detection, no Last-Event-ID (DEF-08, Mezon.Net)
 
-- **Status:** implemented in `Mezon.Net 1.12.0` (`AgentSseManager` now supports
+- **Status:** implemented in `Mezon.Net 2.1.0` (`AgentSseManager` now supports
   keepalive-derived `IdleTimeout` and `Last-Event-ID` on reconnect). Monze still
   retains `Infrastructure/Agent/AgentEventStream.cs` because Monze also persists
   the cursor across process restarts; migrating back to `ConnectAgentSseAsync` is
-  optional once `1.12.0` is verified against the live Agent server.
+  optional once `2.1.0` is verified against the live Agent server.
 - **Source (historical `1.6.2`):** `src/Mezon.Net.Sdk/Agent/AgentSseManager.cs`.
   - `ReadOnceAsync` read on an `HttpClient` with `Timeout.InfiniteTimeSpan`
     and no idle timeout.
@@ -121,7 +121,7 @@ on 2026-11-29.
 
 ## 5. SQLite write pump stops after one failed batch (CAND-18, Mezon.Net)
 
-- **Status:** fixed in Mezon.Net 1.7.0 (commit `d4d58ce`) and retained in `1.12.0`. A
+- **Status:** fixed in Mezon.Net 1.7.0 (commit `d4d58ce`) and retained in `2.1.0`. A
   failed batch is rolled back, the pump keeps running and the next `FlushAsync`
   reports the failure once. `SqliteMessageStoreFaultTests` now asserts that, and
   `MonzeBot.CloseMessageStoreAsync` logs the reported failure and still closes
@@ -142,7 +142,7 @@ on 2026-11-29.
 
 ## 6. One message in flight per channel (CAND-20, Mezon.Net)
 
-- **Status:** documented by design in `Mezon.Net 1.12.0` (`ChannelSendQueue` XML docs)
+- **Status:** documented by design in `Mezon.Net 2.1.0` (`ChannelSendQueue` XML docs)
   and in `docs/capacity-gate.md`. Strict per-channel FIFO ordering caps single-channel
   throughput at 1 message per ack RTT; remains `open` as a documented ceiling in
   `LoadStage` (`KNOWN_GAP CAND-20`).
@@ -160,7 +160,7 @@ on 2026-11-29.
 
 ## 7. Per-channel message cache grows with the number of channels (CAND-31, Mezon.Net)
 
-- **Status:** **FIXED** in `Mezon.Net 1.12.0` (`MezonClientOptions.MessageCacheCapacity`)
+- **Status:** **FIXED** in `Mezon.Net 2.1.0` (`MezonClientOptions.MessageCacheCapacity`)
   and wired in Monze via `Mezon:MessageCacheCapacity` (default `16`).
 - **Source (historical `1.6.2`–`1.7.0`):** `src/Mezon.Net.Sdk/Entities/Channel.cs` created
   `Messages = new EntityCache<Message>(Options.CacheCapacity)` for every
