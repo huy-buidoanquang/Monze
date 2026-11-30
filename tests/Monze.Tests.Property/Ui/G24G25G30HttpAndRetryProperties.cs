@@ -212,6 +212,7 @@ public sealed class G24G25G30HttpAndRetryProperties
             clans: null!,
             authorization: null!,
             welcome: null!,
+            roles: null!,
             meeting: null!,
             scheduledMeeting: null!,
             scheduling: null!,

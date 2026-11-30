@@ -23,7 +23,7 @@
       "area": "setup",
       "title": "Setup clan và delegate: chỉ owner, kiểm tra thành viên, không tự uỷ quyền",
       "legacyTestIds": ["CMD-SETUP", "PORT-AUTH"],
-      "covers": ["cmd:setup", "msg:Delegate*", "msg:OwnerAlreadyAdmin", "msg:OwnerOnly", "msg:AdminOnly", "msg:TitleClanSetup", "port:IAuthorizationRepository.*", "table:clan_admin"],
+      "covers": ["cmd:setup", "btn:monze_setup_*", "msg:Delegate*", "msg:OwnerAlreadyAdmin", "msg:OwnerOnly", "msg:AdminOnly", "msg:TitleClanSetup", "port:IAuthorizationRepository.*", "table:clan_admin"],
       "tests": ["MonzeAppCommandTests.Setup*", "PostgresAuthorizationSecurityTests.*"]
     },
     {
@@ -47,7 +47,7 @@
       "area": "welcome",
       "title": "Gửi welcome khi thành viên join: claim một lần, bỏ qua bot, nhả claim khi gửi lỗi",
       "legacyTestIds": ["EVT-WELCOME", "WRK-WELCOME"],
-      "covers": ["sdk:client.ClanUserAdded", "table:welcome_delivery", "log@Features/Welcome/*", "metric:monze.ingress.welcome.*", "msg:MemberFallbackLabel"],
+      "covers": ["sdk:client.ClanUserAdded", "sdk:client.UserClanRemovedData", "table:welcome_delivery", "log@Features/Welcome/*", "metric:monze.ingress.welcome.*", "msg:MemberFallbackLabel"],
       "tests": ["WelcomeFeatureTests.*", "PostgresWelcomeRepositoryTests.*"]
     },
     {
@@ -55,7 +55,7 @@
       "area": "roles",
       "title": "Lệnh role: bật/tắt tự động, luật on-join và tenure",
       "legacyTestIds": ["CMD-ROLE", "PORT-ROLE"],
-      "covers": ["cmd:role", "msg:Role*", "msg:TitleRole", "port:IRoleRepository.*", "table:role_rule", "table:role_grant"],
+      "covers": ["cmd:role", "btn:monze_role_*", "msg:Role*", "msg:TitleRole", "port:IRoleRepository.*", "table:role_rule", "table:role_grant"],
       "tests": ["MonzeAppCommandTests.*Role*", "MonzeAppCommandTests.Automatic_roles*", "PostgresRoleRepositoryTests.*", "DomainRulesTests.*"]
     },
     {
@@ -63,7 +63,7 @@
       "area": "roles",
       "title": "Quét role định kỳ qua gateway Mezon, không gán lại role đã có",
       "legacyTestIds": ["WRK-ROLE"],
-      "covers": ["port:IMezonRoleGateway.*", "log@Features/Roles/*", "sdk:client.ListClanUsersAsync"],
+      "covers": ["port:IMezonRoleGateway.*", "log@Features/Roles/*"],
       "tests": ["MonzeAppCommandTests.Automatic_roles*", "MonzeAppCommandTests.Tenure_rule*"]
     },
     {
@@ -79,7 +79,7 @@
       "area": "avatar",
       "title": "Avatar thành viên qua reply/mention, cô lập theo clan",
       "legacyTestIds": ["CMD-AVATAR", "PORT-PROFILE"],
-      "covers": ["cmd:avatar", "cmd:ava", "cmd:avt", "msg:Avatar*", "log@Features/Avatar/*", "port:IUserProfileRepository.*", "table:clan_user_profile"],
+      "covers": ["cmd:avatar", "cmd:ava", "cmd:avt", "btn:monze_avatar_*", "msg:Avatar*", "log@Features/Avatar/*", "port:IUserProfileRepository.*", "table:clan_user_profile"],
       "tests": ["AvatarFeatureTests.*", "PostgresUserProfileRepositoryTests.*"]
     },
     {
@@ -159,7 +159,7 @@
       "area": "outbox",
       "title": "Outbox: claim theo lease, gửi, uncertain không gửi lại mù, retry có giới hạn",
       "legacyTestIds": ["WRK-OUTBOX", "PORT-OUTBOX"],
-      "covers": ["port:IOutboxRepository.*", "table:outbox_delivery", "log@Hosting/MonzeBot.Outbox.cs", "log@Hosting/MonzeBot.OutboxReconciliation.cs", "sdk:client.ListChannelMessagesAsync", "metric:monze.outbox.*", "cfg:Monze:Outbox:*"],
+      "covers": ["port:IOutboxRepository.*", "table:outbox_delivery", "table:outbox_observed_message", "log@Hosting/MonzeBot.Outbox.cs", "log@Hosting/MonzeBot.OutboxReconciliation.cs", "metric:monze.outbox.*", "cfg:Monze:Outbox:*"],
       "tests": ["PostgresOutboxRepositoryTests.*", "PostgresOutboxInvitationBindingTests.*", "MessageContentReplyTests.*"]
     },
     {
@@ -175,7 +175,7 @@
       "area": "connection",
       "title": "Kết nối Mezon: login có retry, reconnect, discovery và join clan",
       "legacyTestIds": ["PORT-CLAN"],
-      "covers": ["sdk:client.LoginAsync", "sdk:client.Connected", "sdk:client.Disconnected", "sdk:client.Reconnecting", "sdk:client.ConnectionState", "sdk:client.ListClanDescsAsync", "sdk:client.JoinClanAsync", "sdk:client.GetClanAsync", "sdk:client.Clans", "sdk:client.BotId", "sdk:client.Username", "port:IClanRegistryRepository.*", "table:clan_registry", "table:bot_flags", "log@Hosting/MonzeBot.Connection.cs", "metric:monze.socket.*", "cfg:Monze:Connection:*", "cfg:Mezon:BotId", "cfg:Mezon:Token"],
+      "covers": ["sdk:client.LoginAsync", "sdk:client.Log", "sdk:client.Connected", "sdk:client.Disconnected", "sdk:client.Reconnecting", "sdk:client.ConnectionState", "sdk:client.ListClanDescsAsync", "sdk:client.JoinClanAsync", "sdk:client.GetClanAsync", "sdk:client.Clans", "sdk:client.BotId", "sdk:client.Username", "port:IClanRegistryRepository.*", "table:clan_registry", "table:bot_flags", "log@Hosting/MonzeBot.Connection.cs", "metric:monze.socket.*", "cfg:Monze:Connection:*", "cfg:Mezon:BotId", "cfg:Mezon:Token"],
       "tests": ["PostgresClanRegistryRepositoryTests.*"]
     },
     {
@@ -311,7 +311,7 @@
       "area": "hosting",
       "title": "Tuỳ chọn client Mezon: gateway, transport, rate limit có clamp",
       "legacyTestIds": [],
-      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
+      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:MessageCacheCapacity", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
       "tests": []
     },
     {

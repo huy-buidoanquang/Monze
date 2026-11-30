@@ -40,7 +40,7 @@ public sealed class ScheduleWorkflowTests
         var inputs = new List<InputExpectation>();
         foreach (var (title, kind) in new[] { ("Once", "once"), ("Daily", "daily"), ("Weekly", "weekly"), ("Clash", "once") })
         {
-            inputs.Add(new(await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting {title} {date} {time} {kind}"), ResponseKind.Reply));
+            inputs.Add(new(await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting {title} {date} {time} {kind}"), ResponseKind.Ephemeral));
         }
 
         await E2EOracles.AssertAsync(host, setup, new ScenarioExpectation { Inputs = inputs });
@@ -85,7 +85,7 @@ public sealed class ScheduleWorkflowTests
         var busy = await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting Busy {date} {time} once");
         var cancelled = await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting Cancelled {date} {time} once");
         var stale = await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*meeting Stale {date} {time} once");
-        await E2EOracles.AssertAsync(host, setup, ScenarioExpectation.Of((busy, ResponseKind.Reply), (cancelled, ResponseKind.Reply), (stale, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, setup, ScenarioExpectation.Of((busy, ResponseKind.Ephemeral), (cancelled, ResponseKind.Ephemeral), (stale, ResponseKind.Ephemeral)));
         var ids = (await host.RowsAsync("SELECT title, id FROM meeting_schedule;")).ToDictionary(static row => (string)row[0]!, static row => (long)row[1]!);
 
         // The only room is occupied: the due schedule waits 5 minutes.

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monze.Application;
 using Monze.Infrastructure.Caching;
@@ -101,6 +103,34 @@ public sealed class MonzeRedisIntegrationTests
         var final = await cacheA.GetAsync(clanId, kind, id, CancellationToken.None);
         Assert.Equal(3, final?.Version);
         Assert.Equal(string.Empty, final?.Payload);
+    }
+
+    [RedisFact]
+    public void AddMonzeRedis_wires_multiplexer_and_replaces_read_model_cache()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IReadModelCache, DisabledReadModelCache>();
+        services.AddMonzeRedis(TestRedis.ConnectionString, "reg-" + Guid.NewGuid().ToString("N"), 2061341035941859328);
+
+        var muxDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IConnectionMultiplexer));
+        using var multiplexer = Assert.IsAssignableFrom<IConnectionMultiplexer>(muxDescriptor.ImplementationInstance);
+
+        var cacheDescriptor = Assert.Single(services, d => d.ServiceType == typeof(MonzeReadModelCache));
+        var ifaceDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IReadModelCache));
+
+        var lookup = new Dictionary<Type, object>
+        {
+            [typeof(ILogger<MonzeReadModelCache>)] = NullLogger<MonzeReadModelCache>.Instance
+        };
+        var sp = new TestServiceProvider(lookup);
+        using var cache = Assert.IsType<MonzeReadModelCache>(cacheDescriptor.ImplementationFactory!(sp));
+        lookup[typeof(MonzeReadModelCache)] = cache;
+        Assert.Same(cache, ifaceDescriptor.ImplementationFactory!(sp));
+    }
+
+    private sealed class TestServiceProvider(IReadOnlyDictionary<Type, object> services) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => services.TryGetValue(serviceType, out var value) ? value : null;
     }
 
     private static async Task WaitUntilConnectedAsync(

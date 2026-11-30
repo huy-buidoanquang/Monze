@@ -85,6 +85,24 @@ public sealed class PostgresRoleRepository : IRoleRepository
         return await ReadRoleRulesAsync(command, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AutoRoleRule>> ListRoleRulesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT r.clan_id, r.role_id, r.rule_kind, r.condition_value, r.version, r.updated_at
+            FROM role_rule r
+            JOIN clan_registry c ON c.clan_id = r.clan_id
+            WHERE r.clan_id = @clan
+              AND r.enabled
+              AND c.inactive_reason IS NULL
+            ORDER BY r.role_id, r.rule_kind;
+            """, connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        return await ReadRoleRulesAsync(command, cancellationToken);
+    }
+
     public async Task<bool> SetRoleRuleAsync(
         long clanId,
         long actorUserId,
@@ -176,6 +194,39 @@ public sealed class PostgresRoleRepository : IRoleRepository
         command.Parameters.AddWithValue("role", roleId);
         command.Parameters.AddWithValue("user", userId);
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT user_id, role_id FROM role_grant WHERE clan_id = @clan;",
+            connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        var grants = new Dictionary<long, HashSet<long>>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var userId = reader.GetInt64(0);
+            var roleId = reader.GetInt64(1);
+            if (!grants.TryGetValue(userId, out var set))
+            {
+                set = new HashSet<long>();
+                grants[userId] = set;
+            }
+
+            set.Add(roleId);
+        }
+
+        var result = new Dictionary<long, IReadOnlySet<long>>(grants.Count);
+        foreach (var pair in grants)
+        {
+            result[pair.Key] = pair.Value;
+        }
+
+        return result;
     }
 
     private static async Task<IReadOnlyList<AutoRoleRule>> ReadRoleRulesAsync(

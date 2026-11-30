@@ -90,7 +90,6 @@ public sealed class WelcomeWorkflowTests
         var mark = await E2EOracles.MarkAsync(host);
         var cases = new (long User, string Operation, string Expected)[]
         {
-            (FirstJoinerId, SimOperations.ListClanUsers, "Chào @Joiner One! {user:member-nick} ơi, đọc #general và nhận @Developer."),
             (SecondJoinerId, SimOperations.ListRoles, "Chào @Joiner Two! @member-nick ơi, đọc #general và nhận {role:Developer}."),
             (ThirdJoinerId, SimOperations.ListChannelDescs, "Chào @Joiner Three! @member-nick ơi, đọc {channel:general} và nhận @Developer.")
         };
@@ -105,8 +104,8 @@ public sealed class WelcomeWorkflowTests
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
-            OtherOutputs = 3,
-            AllowedWarnings = ["Welcome member lookup failed", "Welcome role lookup failed", "Welcome channel lookup failed"]
+            OtherOutputs = 2,
+            AllowedWarnings = ["Welcome role lookup failed", "Welcome channel lookup failed"]
         });
         var welcomes = host.Recorder.Since(mark.Sequence).Where(static action => action.Kind == SimActionKind.SendMessage).ToList();
         for (var i = 0; i < cases.Length; i++)
@@ -114,12 +113,11 @@ public sealed class WelcomeWorkflowTests
             var content = E2EContent.Parse(welcomes[i]);
             Assert.Equal(cases[i].Expected, content.Text);
             Assert.Contains(welcomes[i].Mentions, mention => mention.UserId == cases[i].User);
-            Assert.Equal(i != 0, welcomes[i].Mentions.Any(static mention => mention.UserId == MemberId));
-            Assert.Equal(i != 1, welcomes[i].Mentions.Any(static mention => mention.RoleId == DeveloperRoleId));
-            Assert.Equal(i != 2, (content.Hashtags ?? []).Any(static hashtag => hashtag.ChannelId == GeneralId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.Contains(welcomes[i].Mentions, static mention => mention.UserId == MemberId);
+            Assert.Equal(i != 0, welcomes[i].Mentions.Any(static mention => mention.RoleId == DeveloperRoleId));
+            Assert.Equal(i != 1, (content.Hashtags ?? []).Any(static hashtag => hashtag.ChannelId == GeneralId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
 
-        Assert.Single(host.Logs.Entries, static entry => entry.Message.StartsWith("Welcome member lookup failed", StringComparison.Ordinal));
         Assert.Single(host.Logs.Entries, static entry => entry.Message.StartsWith("Welcome role lookup failed", StringComparison.Ordinal));
         Assert.Single(host.Logs.Entries, static entry => entry.Message.StartsWith("Welcome channel lookup failed", StringComparison.Ordinal));
         await E2EOracles.AssertInvariantsAsync(host);
@@ -131,6 +129,18 @@ public sealed class WelcomeWorkflowTests
         var host = await E2EActions.StartAsync(tag, world, simulatorOptions: simulatorOptions);
         try
         {
+            await host.ScalarAsync<int>(
+                """
+                INSERT INTO clan_user_profile(clan_id, user_id, clan_nick, display_name, username, avatar_url)
+                VALUES (@clan, @user, @nick, 'Member One', 'member', @avatar)
+                ON CONFLICT (clan_id, user_id) DO UPDATE
+                SET clan_nick = EXCLUDED.clan_nick, left_at = NULL
+                RETURNING 1;
+                """,
+                ("clan", ClanId),
+                ("user", MemberId),
+                ("nick", MemberNick),
+                ("avatar", MemberAvatar));
             var mark = await E2EOracles.MarkAsync(host);
             var text = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome message " + Template);
             var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome on");

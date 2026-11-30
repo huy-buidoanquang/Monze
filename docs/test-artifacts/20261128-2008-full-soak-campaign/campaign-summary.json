@@ -1,0 +1,574 @@
+{
+  "schema": "monze.campaign-summary.v1",
+  "campaignId": "20261128-2008-full-soak",
+  "profile": "full-soak",
+  "commit": "e2f96b9",
+  "branch": "feat/monze-f122-sdk-ui",
+  "dirty": false,
+  "startedUtc": "2026-11-28T20:08:42.5159285+00:00",
+  "finishedUtc": "2026-11-29T00:48:39.9605263+00:00",
+  "verdict": "NOT READY \u2014 failures",
+  "gates": [
+    {
+      "Gate": "G0",
+      "Verdict": "READY"
+    },
+    {
+      "Gate": "G1",
+      "Verdict": "READY"
+    },
+    {
+      "Gate": "G2",
+      "Verdict": "READY"
+    },
+    {
+      "Gate": "G3",
+      "Verdict": "FAILED"
+    },
+    {
+      "Gate": "G4",
+      "Verdict": "FAILED"
+    }
+  ],
+  "tiers": [
+    {
+      "Name": "preflight",
+      "Status": "PASS",
+      "DurationSeconds": 1.8
+    },
+    {
+      "Name": "build",
+      "Status": "PASS",
+      "DurationSeconds": 7.7
+    },
+    {
+      "Name": "inventory",
+      "Status": "PASS",
+      "DurationSeconds": 3
+    },
+    {
+      "Name": "unit",
+      "Status": "PASS",
+      "DurationSeconds": 3.6
+    },
+    {
+      "Name": "property",
+      "Status": "PASS",
+      "DurationSeconds": 14
+    },
+    {
+      "Name": "integration",
+      "Status": "PASS",
+      "DurationSeconds": 25
+    },
+    {
+      "Name": "e2e",
+      "Status": "PASS",
+      "DurationSeconds": 516.3
+    },
+    {
+      "Name": "micro",
+      "Status": "FAIL",
+      "DurationSeconds": 220.7
+    },
+    {
+      "Name": "component",
+      "Status": "PASS",
+      "DurationSeconds": 228.8
+    },
+    {
+      "Name": "load",
+      "Status": "FAIL",
+      "DurationSeconds": 4177.6
+    },
+    {
+      "Name": "k6",
+      "Status": "PASS",
+      "DurationSeconds": 122.3
+    },
+    {
+      "Name": "capacity",
+      "Status": "PASS",
+      "DurationSeconds": 197.8
+    },
+    {
+      "Name": "chaos",
+      "Status": "FAIL",
+      "DurationSeconds": 4071
+    },
+    {
+      "Name": "soak",
+      "Status": "FAIL",
+      "DurationSeconds": 7202.3
+    },
+    {
+      "Name": "live",
+      "Status": "NOT_RUN",
+      "DurationSeconds": 0
+    }
+  ],
+  "tests": {
+    "total": 540,
+    "passed": 540,
+    "failed": 0,
+    "skipped": 0
+  },
+  "generatedChecks": 1438849,
+  "generators": 60,
+  "coverage": [
+    {
+      "Assembly": "Monze",
+      "line": 82.59,
+      "branch": 77.07
+    },
+    {
+      "Assembly": "Monze.Application",
+      "line": 94.76,
+      "branch": 91.31
+    },
+    {
+      "Assembly": "Monze.Domain",
+      "line": 96.21,
+      "branch": 76.06
+    },
+    {
+      "Assembly": "Monze.Infrastructure",
+      "line": 98.17,
+      "branch": 80.62
+    }
+  ],
+  "coverageBelowFloor": [],
+  "knownDefects": [
+    {
+      "DefectId": "CAND-19",
+      "Outcome": "xfail"
+    },
+    {
+      "DefectId": "DEF-06",
+      "Outcome": "xfail"
+    }
+  ],
+  "scenarios": [
+    {
+      "Kind": "component",
+      "id": "C-INBOX",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-MIGRATE",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-OUTBOX-CLAIM",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-POOL",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-REDIS",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-SCHED",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-SKIPLOCKED",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-SQLITE",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "component",
+      "id": "C-SUMMARY-LEASE",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V1-S1",
+      "verdict": "FAIL"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V1-S10",
+      "verdict": "FAIL"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V1-S100",
+      "verdict": "KNOWN_GAP"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V1-S1000",
+      "verdict": "KNOWN_GAP"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3-S1",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3-S10",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3-S100",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3-S1000",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3L-S1",
+      "verdict": "KNOWN_GAP"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3L-S10",
+      "verdict": "KNOWN_GAP"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3L-S100",
+      "verdict": "KNOWN_GAP_NOT_REPRODUCED"
+    },
+    {
+      "Kind": "load",
+      "id": "L-V3L-S1000",
+      "verdict": "KNOWN_GAP_NOT_REPRODUCED"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-1",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-2",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-3",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-4",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-5-V1",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-5",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-6",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-7",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-8-DEF06",
+      "verdict": "KNOWN_GAP"
+    },
+    {
+      "Kind": "capacity",
+      "id": "BP-8",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "soak",
+      "id": "SOAK-120M",
+      "verdict": "FAIL"
+    },
+    {
+      "Kind": "k6",
+      "id": "K6-CROSSCHECK",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-05",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AG-06",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-05",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "AI-06",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "CLK-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "CLK-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "CLK-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "CLK-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "EV-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "EV-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "EV-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-05",
+      "verdict": "FAIL"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-07",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "MZ-08",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-04a",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-04b",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-05",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-06",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-07",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PG-08",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PR-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PR-06",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "PR-07",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-05",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "RD-06",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "TR-01",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "TR-02",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "TR-03",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "TR-04",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "chaos",
+      "id": "TR-05",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "traceability",
+      "id": "trace-map",
+      "verdict": "PASS"
+    },
+    {
+      "Kind": "micro",
+      "id": "micro",
+      "verdict": "FAIL"
+    }
+  ],
+  "benchmarks": 24
+}

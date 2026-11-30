@@ -147,6 +147,24 @@ public sealed class MonzeHostCompositionTests : IDisposable
         Assert.Same(replacement, provider.GetRequiredService<StartupReadiness>());
     }
 
+    [Fact]
+    [Req("REQ-HOST-001")]
+    public void Postgres_data_source_is_registered_by_factory_and_disposed_with_provider()
+    {
+        var builder = CreateBuilder([], ai: false);
+        var descriptor = Assert.Single(builder.Services, d => d.ServiceType == typeof(Npgsql.NpgsqlDataSource));
+        Assert.Null(descriptor.ImplementationInstance);
+        Assert.NotNull(descriptor.ImplementationFactory);
+
+        Npgsql.NpgsqlDataSource dataSource;
+        using (var provider = builder.Services.BuildServiceProvider())
+        {
+            dataSource = provider.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        }
+
+        Assert.Throws<ObjectDisposedException>(() => dataSource.OpenConnection());
+    }
+
     [Theory]
     [Req("REQ-HOST-007")]
     [InlineData(new[] { "migrate" }, true)]

@@ -19,7 +19,20 @@ internal static class OutboxDeliveryFailure
             // Mezon.Net 1.6.2 MezonNetworkWebSocketTransporter.SendAsync throws this before
             // the frame is queued when the socket is not open ("Cannot send on WebSocket").
             InvalidOperationException => OutboxFailureKind.NotSent,
-            MezonApiException api => api.StatusCode switch
+            MezonApiException api => ClassifyApiException(api),
+
+            // In-flight requests failed by a disconnect (OperationCanceledException),
+            // timeouts and transport errors: the frame may have been delivered.
+            _ => OutboxFailureKind.Uncertain
+        };
+
+    private static OutboxFailureKind ClassifyApiException(MezonApiException api)
+        => api.RawCode switch
+        {
+            400 or 401 or 403 or 404 or 405 or 409 or 410 or 413 or 422 => OutboxFailureKind.Rejected,
+            429 or 500 or 502 or 503 => OutboxFailureKind.Retryable,
+            408 or 504 => OutboxFailureKind.Uncertain,
+            _ => api.StatusCode switch
             {
                 MezonStatusCode.PermissionDenied
                     or MezonStatusCode.NotFound
@@ -31,10 +44,6 @@ internal static class OutboxDeliveryFailure
                     or MezonStatusCode.Unimplemented => OutboxFailureKind.Rejected,
                 MezonStatusCode.DeadlineExceeded or MezonStatusCode.Unknown => OutboxFailureKind.Uncertain,
                 _ => OutboxFailureKind.Retryable
-            },
-
-            // In-flight requests failed by a disconnect (OperationCanceledException),
-            // timeouts and transport errors: the frame may have been delivered.
-            _ => OutboxFailureKind.Uncertain
+            }
         };
 }

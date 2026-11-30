@@ -97,57 +97,95 @@ public sealed partial class MonzeBot
         ICommandContext context,
         CommandArguments args)
     {
+        var clanId = context.Clan!.Id;
         if (args.Length == 0)
         {
-            return await FindClanUserAsync(
-                context.Client,
-                context.Clan!.Id,
+            var selfLabel = FirstUserLabel(
+                context.Message.SenderClanNick,
+                context.Message.SenderDisplayName,
+                context.Message.SenderUsername,
+                context.Author.DisplayName,
+                context.Author.Username);
+            var selfAvatar = context.Message.SenderAvatar;
+            if (string.IsNullOrWhiteSpace(selfAvatar))
+            {
+                var stored = await _userProfiles.GetByIdAsync(clanId, context.Author.Id, context.CancellationToken);
+                if (stored is not null)
+                {
+                    selfLabel = FirstUserLabel(stored.ClanNick, stored.DisplayName, stored.Username, selfLabel);
+                    selfAvatar = stored.AvatarUrl;
+                }
+            }
+
+            await _userProfiles.UpsertAsync(
+                clanId,
                 context.Author.Id,
-                null,
+                context.Message.SenderClanNick,
+                context.Message.SenderDisplayName ?? context.Author.DisplayName,
+                context.Message.SenderUsername ?? context.Author.Username,
+                selfAvatar,
                 context.CancellationToken);
+            return new MonzeAvatarTarget(context.Author.Id, selfLabel, selfAvatar);
         }
 
         if (args.Length == 2
             && args[0].Equals("reply", StringComparison.OrdinalIgnoreCase)
             && args[1].Equals("message", StringComparison.OrdinalIgnoreCase))
         {
-            var reply = await FetchReplyMessageIdAsync(context);
-            if (reply.MessageId is not long messageId || messageId <= 0)
+            var replyRef = FindReplyReference(context);
+            if (replyRef is null)
             {
                 throw new InvalidOperationException(MonzeMessages.AvatarReplyRequired);
             }
 
-            var response = await context.Client.ListChannelMessagesAsync(
-                context.Clan!.Id,
-                context.Channel.Id,
-                messageId,
-                direction: 1,
-                limit: 100,
-                topicId: null,
-                options: new RequestOptions { SocketSendTimeout = 5_000 });
-            for (var i = 0; i < response.Messages.Count; i++)
-            {
-                var message = response.Messages[i];
-                if (message.MessageId != messageId || message.SenderId <= 0)
-                {
-                    continue;
-                }
+            var senderId = replyRef.Value.MessageSenderId;
+            var clanNick = replyRef.Value.MessageSenderClanNick;
+            var displayName = replyRef.Value.MessageSenderDisplayName;
+            var username = replyRef.Value.MessageSenderUsername;
+            var avatar = replyRef.Value.MessageSenderAvatar;
 
-                await _userProfiles.UpsertAsync(
-                    context.Clan!.Id,
-                    message.SenderId,
-                    message.ClanNick,
-                    message.DisplayName,
-                    message.Username,
-                    message.Avatar,
-                    context.CancellationToken);
-                return new MonzeAvatarTarget(
-                    message.SenderId,
-                    FirstUserLabel(message.ClanNick, message.DisplayName, message.Username),
-                    message.Avatar);
+            if (senderId <= 0 && _messages is not null)
+            {
+                var storedMsg = await _messages.TryGetMessageAsync(context.Channel.Id, replyRef.Value.MessageRefId, context.CancellationToken);
+                if (storedMsg is not null)
+                {
+                    senderId = storedMsg.SenderId;
+                }
             }
 
-            return null;
+            if (senderId <= 0)
+            {
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(avatar)
+                || (string.IsNullOrWhiteSpace(clanNick) && string.IsNullOrWhiteSpace(displayName) && string.IsNullOrWhiteSpace(username)))
+            {
+                var profile = await _userProfiles.GetByIdAsync(clanId, senderId, context.CancellationToken);
+                if (profile is not null)
+                {
+                    clanNick ??= profile.ClanNick;
+                    displayName ??= profile.DisplayName;
+                    username ??= profile.Username;
+                    if (string.IsNullOrWhiteSpace(avatar))
+                    {
+                        avatar = profile.AvatarUrl;
+                    }
+                }
+            }
+
+            await _userProfiles.UpsertAsync(
+                clanId,
+                senderId,
+                clanNick,
+                displayName,
+                username,
+                avatar,
+                context.CancellationToken);
+            return new MonzeAvatarTarget(
+                senderId,
+                FirstUserLabel(clanNick, displayName, username),
+                avatar);
         }
 
         if (args.Length != 1)
@@ -156,56 +194,54 @@ public sealed partial class MonzeBot
         }
 
         var mentionedUserId = TryGetSingleMentionedUserId(context);
-        var username = mentionedUserId is null ? args[0].Trim().TrimStart('@') : null;
+        var handle = mentionedUserId is null ? args[0].Trim().TrimStart('@') : null;
         return await FindClanUserAsync(
-            context.Client,
-            context.Clan!.Id,
+            clanId,
             mentionedUserId,
-            username,
+            handle,
             context.CancellationToken);
     }
 
     private async Task<MonzeAvatarTarget?> FindClanUserAsync(
-        MezonClient client,
         long clanId,
         long? userId,
         string? username,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var members = await client.ListClanUsersAsync(
-            clanId,
-            new RequestOptions { SocketSendTimeout = 5_000 });
-        for (var i = 0; i < members.ClanUsers.Count; i++)
+        UserProfileSnapshot? profile = null;
+        if (userId is long requestedId && requestedId > 0)
         {
-            var member = members.ClanUsers[i];
-            var user = member.User;
-            if (user.Id <= 0)
+            if (await _userProfiles.IsActiveMemberAsync(clanId, requestedId, cancellationToken))
             {
-                continue;
+                profile = await _userProfiles.GetByIdAsync(clanId, requestedId, cancellationToken);
             }
+        }
+        else if (!string.IsNullOrWhiteSpace(username))
+        {
+            profile = await _userProfiles.FindByHandleAsync(clanId, username, cancellationToken);
+        }
 
-            var matchesId = userId is long requestedId && requestedId == user.Id;
-            var matchesUsername = username is not null
-                && user.Username.Equals(username, StringComparison.OrdinalIgnoreCase);
-            if (!matchesId && !matchesUsername)
+        if (profile is null)
+        {
+            return null;
+        }
+
+        return new MonzeAvatarTarget(
+            profile.UserId,
+            FirstUserLabel(profile.ClanNick, profile.DisplayName, profile.Username),
+            profile.AvatarUrl);
+    }
+
+    private static MessageRefResponse? FindReplyReference(ICommandContext context)
+    {
+        var references = context.Message.References;
+        for (var i = 0; i < references.Count; i++)
+        {
+            if (references[i].RefType == 0 && references[i].MessageRefId > 0)
             {
-                continue;
+                return references[i];
             }
-
-            var result = new MonzeAvatarTarget(
-                user.Id,
-                FirstUserLabel(member.ClanNick, user.DisplayName, user.Username),
-                user.AvatarUrl);
-            await _userProfiles.UpsertAsync(
-                clanId,
-                user.Id,
-                member.ClanNick,
-                user.DisplayName,
-                user.Username,
-                user.AvatarUrl,
-                cancellationToken);
-            return result;
         }
 
         return null;

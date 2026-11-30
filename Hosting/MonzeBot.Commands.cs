@@ -47,7 +47,7 @@ public sealed partial class MonzeBot
         var clanId = context.Clan?.Id ?? 0;
         if (clanId == 0)
         {
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMonze,
                 MonzeMessages.UnknownClan,
                 MonzeTone.Error));
@@ -98,7 +98,7 @@ public sealed partial class MonzeBot
         {
             if (isAiCommand)
             {
-                aiLoadingMessageId = await ReplyCommandAsync(context, MonzeMessageBuilder.AiLoading());
+                aiLoadingMessageId = await ReplyCommandAsync(context, MonzeMessageBuilder.AiLoading(args[1]));
                 _logger.LogInformation(
                     "AI loading response sent. Channel={ChannelId}, SourceMessage={SourceMessageId}, LoadingMessage={LoadingMessageId}.",
                     context.Channel.Id,
@@ -141,6 +141,15 @@ public sealed partial class MonzeBot
                         settings,
                         _time.GetUtcNow());
                 }
+
+                if (outcome.ShowSetupDashboard)
+                {
+                    outcome = await EnrichSetupDashboardAsync(
+                        clanId,
+                        context.Author.Id,
+                        context.CancellationToken);
+                }
+
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
             }
         }
@@ -179,7 +188,7 @@ public sealed partial class MonzeBot
             }
             else
             {
-                await context.ReplyAsync(failureResponse);
+                await ReplyCommandAsync(context, failureResponse);
             }
         }
     }
@@ -216,21 +225,8 @@ public sealed partial class MonzeBot
             return null;
         }
 
-        // Some payloads carry the reply id in content metadata. The realtime
-        // command context exposes the message entity without its reference
-        // list, so fall back to the authoritative message response when the
-        // content metadata is absent.
-        var replyId = context.Message.Content.ReplyToMessageId;
-        if (replyId is not > 0 && context.Clan is not null)
-        {
-            var lookup = await FetchReplyMessageIdAsync(context);
-            replyId = lookup.MessageId;
-            _logger.LogDebug(
-                "AI reply lookup completed. MessageCount={MessageCount}, ReferenceCount={ReferenceCount}, Found={Found}.",
-                lookup.MessageCount,
-                lookup.ReferenceCount,
-                lookup.MessageId is > 0);
-        }
+        var replyRef = FindReplyReference(context);
+        var replyId = context.Message.Content.ReplyToMessageId ?? replyRef?.MessageRefId;
         if (replyId is not long anchorId || anchorId <= 0 || context.Clan is null)
         {
             return null;
@@ -239,80 +235,96 @@ public sealed partial class MonzeBot
         var now = _time.GetUtcNow();
         var cutoff = now.AddHours(-1);
         var history = new List<(long Id, long? CreatedAt, string Text)>(32);
+        var seenIds = new HashSet<long>();
         long? anchorCreatedAt = null;
-        try
+        if (_messages is not null)
         {
-            var response = await context.Client.ListChannelMessagesAsync(
-                context.Clan.Id,
-                context.Channel.Id,
-                anchorId,
-                // Direction 1 returns the anchor and newer messages. The
-                // summary window is intentionally bounded below by the
-                // replied message and above by the command received now.
-                direction: 1,
-                limit: 100,
-                topicId: null,
-                options: new RequestOptions { SocketSendTimeout = 5_000 });
-            for (var i = 0; i < response.Messages.Count; i++)
+            try
             {
-                var message = response.Messages[i];
-                if (message.MessageId < anchorId || message.MessageId == context.Message.Id)
+                var stored = await _messages.ListMessagesFromAsync(
+                    context.Channel.Id,
+                    anchorId,
+                    100,
+                    context.CancellationToken);
+                for (var i = 0; i < stored.Count; i++)
                 {
-                    continue;
-                }
+                    var message = stored[i];
+                    if (message.MessageId < anchorId || message.MessageId == context.Message.Id)
+                    {
+                        continue;
+                    }
 
-                var content = MessageContent.Parse(message.Content);
-                if (string.IsNullOrWhiteSpace(content.Text)
-                    || !AiReplyWindow.IsConversationMessage(
-                        message.MessageId,
-                        anchorId,
-                        message.SenderId,
-                        context.Client.BotId,
-                        content.Text!,
-                        _commandOptions.Prefix))
-                {
-                    continue;
-                }
+                    var content = MessageContent.Parse(message.Content);
+                    if (string.IsNullOrWhiteSpace(content.Text)
+                        || !AiReplyWindow.IsConversationMessage(
+                            message.MessageId,
+                            anchorId,
+                            message.SenderId,
+                            context.Client.BotId,
+                            content.Text!,
+                            _commandOptions.Prefix))
+                    {
+                        continue;
+                    }
 
-                var created = message.CreateTimeSeconds > 0
-                    ? DateTimeOffset.FromUnixTimeSeconds(message.CreateTimeSeconds)
-                    : (DateTimeOffset?)null;
-                if (message.MessageId == anchorId && created is { } anchorCreated)
-                {
-                    anchorCreatedAt = anchorCreated.ToUnixTimeSeconds();
-                }
+                    var created = message.CreateTimeSeconds is long createdSeconds && createdSeconds > 0
+                        ? DateTimeOffset.FromUnixTimeSeconds(createdSeconds)
+                        : (DateTimeOffset?)null;
+                    if (message.MessageId == anchorId && created is { } anchorCreated)
+                    {
+                        anchorCreatedAt = anchorCreated.ToUnixTimeSeconds();
+                    }
 
-                if (created is { } timestamp && timestamp < cutoff)
-                {
-                    continue;
-                }
+                    if (created is { } timestamp && timestamp < cutoff)
+                    {
+                        continue;
+                    }
 
-                history.Add((message.MessageId, created?.ToUnixTimeSeconds(), content.Text!));
+                    if (seenIds.Add(message.MessageId))
+                    {
+                        history.Add((message.MessageId, created?.ToUnixTimeSeconds(), content.Text!));
+                    }
+                }
+            }
+            catch
+            {
             }
         }
-        catch
-        {
-            // The cached anchor below still makes a reply useful when the
-            // history endpoint is temporarily unavailable.
-        }
 
-        if (context.Channel.Messages.TryGet(anchorId, out var cached))
+        if (!seenIds.Contains(anchorId) && context.Channel.Messages.TryGet(anchorId, out var cached))
         {
             var anchorContent = cached.Content.Text;
-            if (!string.IsNullOrWhiteSpace(anchorContent)
-                && !history.Any(item => item.Id == anchorId))
+            if (!string.IsNullOrWhiteSpace(anchorContent))
             {
                 history.Insert(0, (anchorId, anchorCreatedAt, anchorContent));
+                seenIds.Add(anchorId);
+            }
+        }
+
+        if (!seenIds.Contains(anchorId) && replyRef is { } reference && !string.IsNullOrWhiteSpace(reference.Content))
+        {
+            try
+            {
+                var refText = MessageContent.Parse(reference.Content).Text;
+                if (!string.IsNullOrWhiteSpace(refText))
+                {
+                    history.Insert(0, (anchorId, anchorCreatedAt, refText));
+                    seenIds.Add(anchorId);
+                }
+            }
+            catch
+            {
+                history.Insert(0, (anchorId, anchorCreatedAt, reference.Content));
+                seenIds.Add(anchorId);
             }
         }
 
         var anchorTimestamp = anchorCreatedAt is long createdAtSeconds
             ? DateTimeOffset.FromUnixTimeSeconds(createdAtSeconds)
             : (DateTimeOffset?)null;
-        var withinWindow = AiReplyWindow.Contains(
-            anchorTimestamp,
-            now,
-            TimeSpan.FromHours(1));
+        var withinWindow = anchorTimestamp is not null
+            ? AiReplyWindow.Contains(anchorTimestamp, now, TimeSpan.FromHours(1))
+            : history.Count > 0;
         if (history.Count == 0)
         {
             return new AiRequestContext(anchorId, null, withinWindow);
@@ -336,51 +348,6 @@ public sealed partial class MonzeBot
         }
 
         return new AiRequestContext(anchorId, builder.ToString(), withinWindow);
-    }
-
-    private static async Task<(long? MessageId, int MessageCount, int ReferenceCount)> FetchReplyMessageIdAsync(
-        ICommandContext context)
-    {
-        try
-        {
-            var response = await context.Client.ListChannelMessagesAsync(
-                context.Clan!.Id,
-                context.Channel.Id,
-                context.Message.Id,
-                // Direction 1 asks the API for messages at and after the
-                // command id, which includes the command envelope itself.
-                direction: 1,
-                limit: 100,
-                topicId: null,
-                options: new RequestOptions { SocketSendTimeout = 5_000 });
-            var referenceCount = 0;
-            for (var i = 0; i < response.Messages.Count; i++)
-            {
-                var message = response.Messages[i];
-                if (message.MessageId != context.Message.Id)
-                {
-                    continue;
-                }
-
-                referenceCount = message.References.Count;
-                for (var j = 0; j < message.References.Count; j++)
-                {
-                    var reference = message.References[j];
-                    if (reference.RefType == 0 && reference.MessageRefId > 0)
-                    {
-                        return (reference.MessageRefId, response.Messages.Count, referenceCount);
-                    }
-                }
-            }
-
-            return (null, response.Messages.Count, referenceCount);
-        }
-        catch
-        {
-            // Reply context is optional. A transient history failure should
-            // leave ordinary AI commands usable.
-            return (null, -1, -1);
-        }
     }
 
     private string ResolveMonzeCommand(ICommandContext context)

@@ -281,3 +281,31 @@ Event capacity and waitlist are transactionally enforced; the PostgreSQL integra
 - The gate remains open for a two-hour complete-process workload with PostgreSQL,
   Redis, Mezon socket, Agent, external delivery, reconnect, rate-limit and p99
   telemetry. No production 1,000-clan or whole-stack zero-allocation claim is made.
+
+## Documented external capacity ceilings (`DEF-13`, `CAND-20`) and `CAND-31` heap bound
+
+1. **Socket send rate ceiling (`DEF-13`, platform `mezon-proto-server`):**
+   - `mezon-proto-server` enforces per-connection fixed 1-second and 60-second send windows
+     (defaults `60/s` and `200/min`; `dev-config.yml` sets `100/s` and `500/min`, returning
+     error `429` above the limit).
+   - A single bot connection therefore cannot sustain the 240 req/s documented workload
+     (200 outbox/s + 20 commands/s + ~16 reads/s) without either a higher bot-connection
+     rate limit on `mezon-proto-server` or sharding across multiple bot connections.
+   - Monze paces its configured `Mezon:RateLimit:RequestsPerMinute` budget evenly, caps bulk
+     outbox traffic at half the budget, sheds commands beyond 64 in flight, and retries
+     `429` responses with backoff. Load V1 stages remain `KNOWN_GAP DEF-13` until production
+     rate-limit quotas or multi-connection sharding are defined.
+2. **Per-channel FIFO ordering ceiling (`CAND-20`, `Mezon.Net` `ChannelSendQueue`):**
+   - `Mezon.Net` (`2.1.0`) intentionally serializes send, update, and reply operations per
+     channel behind a `SemaphoreSlim(1)` to guarantee strict FIFO ordering.
+   - Throughput into a single channel is therefore capped at `1 / ack_RTT` messages/second
+     (e.g., ~33 msg/s at 30 ms ack RTT); overall outbox throughput scales across distinct
+     target channels (`KNOWN_GAP CAND-20` on single-channel / low-channel-count bursts).
+3. **Per-channel message cache memory bound (`CAND-31`, `Mezon.Net 2.1.0` + Monze):**
+   - Monze sets `Mezon:MessageCacheCapacity = 16` (independent of `CacheCapacity` used for
+     clans/channels/roles/users), keeping per-channel in-memory message retention bounded
+     while `SqliteMessageStore` handles local reply-window history (`F-122`).
+4. **Command rate-limiter expiry bound (`CAND-06`):**
+   - `MonzeCommandRateLimiter` tracks expiry using a min-heap (`PriorityQueue`), replacing
+     the previous O(`MaxEntries`) scan on full-table insertion while preserving `0 B/op`
+     hot-path lookup and O(1) full-table rejection when no entry is expired.

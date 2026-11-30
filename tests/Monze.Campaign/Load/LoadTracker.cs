@@ -241,6 +241,11 @@ public sealed class LoadTracker
             }
         }
 
+        if (action.ResponseCode != 0)
+        {
+            return;
+        }
+
         switch (action.Kind)
         {
             case SimActionKind.SendMessage or SimActionKind.SendEphemeral:

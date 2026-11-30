@@ -194,6 +194,8 @@ public class DomainRulesTests
         Assert.False(AiBudget.TryConsume(1990, 20, 2000, out _));
         Assert.True(AiBudget.TryConsume(10, 5, 2000, out var used));
         Assert.Equal(15, used);
+        Assert.False(AiBudget.TryConsume(int.MaxValue - 2, 10, int.MaxValue, out var unchanged));
+        Assert.Equal(int.MaxValue - 2, unchanged);
     }
 
     [Fact]
@@ -416,6 +418,53 @@ public class DomainRulesTests
     }
 
     [Fact]
+    public void Command_rate_limiter_evicts_expired_entries_and_rejects_full_table_without_allocation()
+    {
+        var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 9, 0, 0, 0, TimeSpan.Zero));
+        var limiter = new MonzeCommandRateLimiter(new MonzeRateLimitOptions(
+            UserLimit: 2,
+            UserWindow: TimeSpan.FromSeconds(10),
+            AiLimit: 2,
+            AiWindow: TimeSpan.FromSeconds(10),
+            MeetingLimit: 2,
+            MeetingWindow: TimeSpan.FromSeconds(10),
+            AdminLimit: 2,
+            AdminWindow: TimeSpan.FromSeconds(10),
+            MaxEntries: 4), time);
+
+        Assert.True(limiter.TryAcquire(1, 1, MonzeCommandNames.Role, out _));
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.True(limiter.TryAcquire(1, 2, MonzeCommandNames.Role, out _));
+        Assert.True(limiter.TryAcquire(1, 3, MonzeCommandNames.Role, out _));
+        Assert.True(limiter.TryAcquire(1, 4, MonzeCommandNames.Role, out _));
+        Assert.False(limiter.TryAcquire(1, 5, MonzeCommandNames.Role, out _));
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 200; i++)
+        {
+            Assert.False(limiter.TryAcquire(1, 100 + i, MonzeCommandNames.Role, out _));
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        time.Advance(TimeSpan.FromSeconds(9));
+        Assert.True(limiter.TryAcquire(1, 5, MonzeCommandNames.Role, out _));
+
+        Assert.True(limiter.TryAcquire(1, 2, MonzeCommandNames.Role, out _));
+        time.Advance(TimeSpan.FromSeconds(11));
+        Assert.True(limiter.TryAcquire(1, 2, MonzeCommandNames.Role, out _));
+        Assert.True(limiter.TryAcquire(1, 6, MonzeCommandNames.Composer, out _));
+        Assert.True(limiter.TryAcquire(1, 7, MonzeCommandNames.Simplify, out _));
+        Assert.True(limiter.TryAcquire(1, 8, MonzeCommandNames.Monze, out _));
+
+        var defaultLimiter = new MonzeCommandRateLimiter();
+        Assert.True(defaultLimiter.TryAcquire(1, 1, MonzeCommandNames.Help, out _));
+    }
+
+    [Fact]
     public void Role_rule_aliases_and_conditions_are_explicit()
     {
         Assert.True(RoleRules.TryParseKind("join", out var join));
@@ -432,5 +481,6 @@ public class DomainRulesTests
         var now = DateTimeOffset.UtcNow;
         Assert.True(RoleRules.MatchesTenure(now.AddDays(-30), now, TimeSpan.FromDays(30)));
         Assert.False(RoleRules.MatchesTenure(now.AddDays(-29), now, TimeSpan.FromDays(30)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RoleRules.ToStorageName((RoleRuleKind)99));
     }
 }

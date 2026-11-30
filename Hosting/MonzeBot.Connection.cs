@@ -88,32 +88,73 @@ public sealed partial class MonzeBot
         SetKnownClans(known);
         var joinedBeforeDiscovery = await JoinClanBatchAsync(client, known, cancellationToken);
 
-        var list = await client.ListClanDescsAsync(new ListClanDescParams());
-        _logger.LogInformation("Mezon clan discovery response received. ListedClans={ListedClans}.", list.Clandesc.Count);
-        if (ClanDiscovery.ListLooksCapped(list.Clandesc.Count))
+        var listed = new List<ClanScanItem>();
+        var listedIds = new HashSet<long>();
+        var discoveryCapped = false;
+        string? cursor = null;
+        const int discoveryPageSize = 100;
+        const int discoveryMaxPages = 100;
+        for (var pageIndex = 0; pageIndex < discoveryMaxPages; pageIndex++)
         {
-            // mezon-api answers ListClanDescs with at most 100 clans, ignoring limit and
-            // cursor (DEF-06); clans beyond it are joined only once they are registered.
+            var list = await client.ListClanDescsAsync(new ListClanDescParams(limit: discoveryPageSize, cursor: cursor));
+            _logger.LogInformation("Mezon clan discovery response received. ListedClans={ListedClans}.", list.Clandesc.Count);
+            if (list.Clandesc.Count == 0)
+            {
+                break;
+            }
+
+            var addedThisPage = 0;
+            var maxClanId = 0L;
+            for (var i = 0; i < list.Clandesc.Count; i++)
+            {
+                var desc = list.Clandesc[i];
+                if (desc.ClanId > maxClanId)
+                {
+                    maxClanId = desc.ClanId;
+                }
+
+                if (!listedIds.Add(desc.ClanId))
+                {
+                    continue;
+                }
+
+                addedThisPage++;
+                if (desc.WelcomeChannelId > 0)
+                {
+                    _welcomeChannelIds[desc.ClanId] = desc.WelcomeChannelId;
+                }
+                else
+                {
+                    _welcomeChannelIds.TryRemove(desc.ClanId, out _);
+                }
+
+                listed.Add(new ClanScanItem(desc.ClanId, desc.CreatorId));
+            }
+
+            if (list.Clandesc.Count < discoveryPageSize)
+            {
+                break;
+            }
+
+            if (addedThisPage == 0 || maxClanId <= 0)
+            {
+                // Unpatched mezon-api ignores limit and cursor (DEF-06) and repeats the same 100 clans.
+                discoveryCapped = true;
+                break;
+            }
+
+            cursor = maxClanId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (pageIndex == discoveryMaxPages - 1)
+            {
+                discoveryCapped = true;
+            }
+        }
+
+        if (discoveryCapped)
+        {
             _logger.LogWarning(
                 "Mezon clan discovery returned the server's cap of {Cap} clans; clans beyond it are not discovered.",
                 ClanDiscovery.AssumedClanCap);
-        }
-
-        var listed = new List<ClanScanItem>(list.Clandesc.Count);
-        var listedIds = new HashSet<long>();
-        for (var i = 0; i < list.Clandesc.Count; i++)
-        {
-            var desc = list.Clandesc[i];
-            if (desc.WelcomeChannelId > 0)
-            {
-                _welcomeChannelIds[desc.ClanId] = desc.WelcomeChannelId;
-            }
-            else
-            {
-                _welcomeChannelIds.TryRemove(desc.ClanId, out _);
-            }
-            listed.Add(new ClanScanItem(desc.ClanId, desc.CreatorId));
-            listedIds.Add(desc.ClanId);
         }
 
         var incomplete = ClanDiscovery.ListLooksIncomplete(listed.Count, known.Count);
@@ -203,8 +244,48 @@ public sealed partial class MonzeBot
         _voiceClanByChannel.Clear();
         _voiceSnapshots.InvalidateAll();
         MonzeMetrics.SocketDisconnects.Add(1);
-        _logger.LogWarning(exception, "Mezon socket disconnected; live voice occupancy was invalidated.");
+        if (_runtimeToken.IsCancellationRequested || exception is OperationCanceledException)
+        {
+            _logger.LogInformation("Mezon socket disconnected during shutdown.");
+        }
+        else
+        {
+            _logger.LogWarning(exception, "Mezon socket disconnected; live voice occupancy was invalidated.");
+        }
+
         return EnqueueMeetingContextResetAsync();
+    }
+
+    private Task OnClientLogAsync(Mezon.Net.Logging.LogMessage log)
+    {
+        var level = (_runtimeToken.IsCancellationRequested || log.Exception is OperationCanceledException)
+            ? LogLevel.Debug
+            : log.Level switch
+            {
+                Mezon.Net.Logging.LogLevel.Critical or Mezon.Net.Logging.LogLevel.Error or Mezon.Net.Logging.LogLevel.Warning => LogLevel.Warning,
+                Mezon.Net.Logging.LogLevel.Information => LogLevel.Debug,
+                _ => LogLevel.Trace
+            };
+        if (!_logger.IsEnabled(level))
+        {
+            return Task.CompletedTask;
+        }
+
+        var message = log.Message ?? string.Empty;
+        var token = _configuration["Mezon:Token"];
+        if (!string.IsNullOrEmpty(token) && message.Contains(token, StringComparison.Ordinal))
+        {
+            message = message.Replace(token, "[redacted]", StringComparison.Ordinal);
+        }
+
+        _logger.Log(
+            level,
+            "Mezon SDK [{SdkSource}] ({SdkLevel}): {SdkMessage}{SdkException}",
+            log.Source,
+            log.Level,
+            message,
+            log.Exception is null ? string.Empty : $" [{log.Exception.GetType().Name}]");
+        return Task.CompletedTask;
     }
 
     private Task OnClientReconnectingAsync(Exception exception)

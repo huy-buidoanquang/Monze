@@ -22,6 +22,56 @@ internal static class WelcomeMessageRenderer
             || description.Contains("{channel:", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static IReadOnlyList<string> ExtractUserPlaceholders(WelcomeSettings settings)
+    {
+        var handles = new List<string>();
+        CollectUserPlaceholders(settings.Text, handles);
+        CollectUserPlaceholders(settings.Embed?.Description, handles);
+        return handles;
+    }
+
+    private static void CollectUserPlaceholders(string? template, List<string> handles)
+    {
+        if (string.IsNullOrEmpty(template))
+        {
+            return;
+        }
+
+        var cursor = 0;
+        while (cursor < template.Length)
+        {
+            var open = template.IndexOf('{', cursor);
+            if (open < 0)
+            {
+                break;
+            }
+
+            var close = template.IndexOf('}', open + 1);
+            if (close < 0)
+            {
+                break;
+            }
+
+            var inner = template.LastIndexOf('{', close - 1);
+            if (inner > open)
+            {
+                open = inner;
+            }
+
+            var token = template[(open + 1)..close];
+            if (token.StartsWith("user:", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = token[5..].Trim().TrimStart('@');
+                if (name.Length > 0)
+                {
+                    handles.Add(name);
+                }
+            }
+
+            cursor = close + 1;
+        }
+    }
+
     public static WelcomeRenderedMessage Render(
         WelcomeSettings settings,
         long newUserId,

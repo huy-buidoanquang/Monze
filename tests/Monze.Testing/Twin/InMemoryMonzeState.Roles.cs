@@ -71,6 +71,32 @@ public sealed partial class InMemoryMonzeState
         }
     }
 
+    public Task<IReadOnlyList<AutoRoleRule>> ListRoleRulesAsync(long clanId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var rules = new List<AutoRoleRule>();
+            foreach (var (key, rule) in _roleRules
+                .OrderBy(static pair => pair.Key.RoleId)
+                .ThenBy(static pair => pair.Key.Kind, StringComparer.Ordinal))
+            {
+                if (key.ClanId != clanId
+                    || !rule.Enabled
+                    || !_clans.TryGetValue(key.ClanId, out var clan)
+                    || clan.InactiveReason is not null
+                    || !RoleRules.TryParseKind(key.Kind, out var kind))
+                {
+                    continue;
+                }
+
+                rules.Add(new AutoRoleRule(key.ClanId, key.RoleId, kind, rule.ConditionValue, rule.Version, rule.UpdatedAt));
+            }
+
+            return Task.FromResult<IReadOnlyList<AutoRoleRule>>(rules);
+        }
+    }
+
     public Task<bool> SetRoleRuleAsync(
         long clanId,
         long actorUserId,
@@ -137,6 +163,40 @@ public sealed partial class InMemoryMonzeState
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ListGrantedRolesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var grants = new Dictionary<long, HashSet<long>>();
+            foreach (var key in _roleGrants.Keys)
+            {
+                if (key.ClanId != clanId)
+                {
+                    continue;
+                }
+
+                if (!grants.TryGetValue(key.UserId, out var set))
+                {
+                    set = new HashSet<long>();
+                    grants[key.UserId] = set;
+                }
+
+                set.Add(key.RoleId);
+            }
+
+            var result = new Dictionary<long, IReadOnlySet<long>>(grants.Count);
+            foreach (var pair in grants)
+            {
+                result[pair.Key] = pair.Value;
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<long, IReadOnlySet<long>>>(result);
+        }
     }
 
     // role_rule JOIN clan_registry JOIN clan_settings: the rule is enabled,

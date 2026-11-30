@@ -126,6 +126,33 @@ public sealed class AiWorkflowTests
         Assert.Contains(MonzeMessages.TemporaryFailure, E2EContent.Visible(LastEdit(host, command)));
     }
 
+    [DbFact]
+    [Req("REQ-AI-001")]
+    [Covers("cmd:ai")]
+    public async Task Reply_summary_collects_messages_from_local_store_without_blocked_history_api()
+    {
+        await using var http = await E2EActions.HttpAsync(static request => $"Tóm tắt: {request.Input}");
+        await using var host = await E2EActions.StartAsync("wf_ai_reply_summary", http: http, agent: false);
+        await host.ScalarAsync<int>(
+            "INSERT INTO channel_policy(clan_id, channel_id, persist_messages) VALUES (@clan, @channel, TRUE) RETURNING 1;",
+            ("clan", ClanId),
+            ("channel", GeneralId));
+        var mark = await E2EOracles.MarkAsync(host);
+
+        var first = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "chốt deadline thứ sáu"));
+        var second = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, Member2Id, "đồng ý deploy bản mới"));
+        var summary = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*ai summary", replyTo: first.MessageId);
+
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
+            (first, ResponseKind.None),
+            (second, ResponseKind.None),
+            (summary, ResponseKind.EditedReply)));
+        var request = Assert.Single(http.AiRequests);
+        Assert.Contains("chốt deadline thứ sáu", request.Input);
+        Assert.Contains("đồng ý deploy bản mới", request.Input);
+        Assert.Contains("Tóm tắt:", E2EContent.Visible(LastEdit(host, summary)));
+    }
+
     /// <summary>The final state of the command's loading card.</summary>
     private static SimAction LastEdit(MonzeE2EHost host, SimPush command)
     {

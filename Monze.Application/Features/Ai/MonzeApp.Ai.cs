@@ -31,13 +31,13 @@ public sealed partial class MonzeApp
             && request?.ReplyToMessageId is > 0
             && !request.ReplyWithinOneHour)
         {
-            return Say(MonzeMessages.AiHistoryWindow, tone: MonzeTone.Warn);
+            return Say(MonzeMessages.AiHistoryWindow, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         var ai = _ai;
         if (ai is null)
         {
-            return Say(MonzeMessages.AiNotConfigured);
+            return Say(MonzeMessages.AiNotConfigured, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         var input = rest.Join(' ', 1);
@@ -49,17 +49,17 @@ public sealed partial class MonzeApp
         }
         if (string.IsNullOrWhiteSpace(input))
         {
-            return Say(MonzeMessages.AiInputEmpty);
+            return Say(MonzeMessages.AiInputEmpty, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         if (input.Length > _aiOptions.MaxInputCharacters)
         {
-            return Say(MonzeMessages.AiInputTooLong);
+            return Say(MonzeMessages.AiInputTooLong, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         if (!await _aiConcurrency.WaitAsync(0, cancellationToken))
         {
-            return Say(MonzeMessages.AiBusy, tone: MonzeTone.Warn);
+            return Say(MonzeMessages.AiBusy, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         try
@@ -90,7 +90,7 @@ public sealed partial class MonzeApp
             cancellationToken);
         if (!budget.Allowed)
         {
-            return Say(MonzeMessages.AiBudgetExceeded);
+            return Say(MonzeMessages.AiBudgetExceeded, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
         var instruction = MonzeAiInstructions.For(module);
@@ -127,11 +127,23 @@ public sealed partial class MonzeApp
 
         return new CommandOutcome
         {
+            Title = AiTitleFor(module),
             Text = string.Empty,
+            Tone = generated is null ? MonzeTone.Warn : MonzeTone.Info,
             Fields = fields,
             HasGap = gap
         };
     }
+
+    public static string AiTitleFor(string? module)
+        => MonzeCommandNames.Normalize(module ?? string.Empty) switch
+        {
+            MonzeCommandNames.AiSummary => "AI · Tóm tắt",
+            MonzeCommandNames.Translate => "AI · Dịch thuật",
+            MonzeCommandNames.Composer => "AI · Biên soạn",
+            MonzeCommandNames.Simplify => "AI · Đơn giản hóa",
+            _ => "AI"
+        };
 
     private static string LimitAiOutput(string value)
     {

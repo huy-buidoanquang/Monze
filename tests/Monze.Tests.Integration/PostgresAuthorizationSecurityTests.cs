@@ -81,4 +81,49 @@ public sealed class PostgresAuthorizationSecurityTests
             await command.ExecuteNonQueryAsync();
         }
     }
+
+    [DbFact]
+    [Req("REQ-SETUP-001")]
+    [Covers("port:IAuthorizationRepository.ListDelegatesAsync")]
+    public async Task List_delegates_returns_active_clan_delegates_in_user_id_order()
+    {
+        var connectionString = PostgresTestConfiguration.ReadConnectionString();
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        var clanId = -Random.Shared.NextInt64(1, long.MaxValue);
+        var ownerId = Random.Shared.NextInt64(1, long.MaxValue);
+        const long firstDelegate = 100L;
+        const long secondDelegate = 200L;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        var authorization = new PostgresAuthorizationRepository(dataSource);
+        await using (var setupConn = await dataSource.OpenConnectionAsync())
+        await using (var setupCmd = new NpgsqlCommand("INSERT INTO clan_registry(clan_id, owner_id) VALUES (@clan, @owner);", setupConn))
+        {
+            setupCmd.Parameters.AddWithValue("clan", clanId);
+            setupCmd.Parameters.AddWithValue("owner", ownerId);
+            await setupCmd.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            Assert.Empty(await authorization.ListDelegatesAsync(clanId, CancellationToken.None));
+            Assert.True(await authorization.SetDelegateAsync(clanId, ownerId, secondDelegate, true, CancellationToken.None));
+            Assert.True(await authorization.SetDelegateAsync(clanId, ownerId, firstDelegate, true, CancellationToken.None));
+            Assert.Equal(new[] { firstDelegate, secondDelegate }, await authorization.ListDelegatesAsync(clanId, CancellationToken.None));
+
+            Assert.True(await authorization.SetDelegateAsync(clanId, ownerId, firstDelegate, false, CancellationToken.None));
+            Assert.Equal(new[] { secondDelegate }, await authorization.ListDelegatesAsync(clanId, CancellationToken.None));
+        }
+        finally
+        {
+            await using var cleanupConn = await dataSource.OpenConnectionAsync();
+            await using var cleanupCmd = new NpgsqlCommand("""
+                DELETE FROM clan_admin WHERE clan_id = @clan;
+                DELETE FROM clan_registry WHERE clan_id = @clan;
+                """, cleanupConn);
+            cleanupCmd.Parameters.AddWithValue("clan", clanId);
+            await cleanupCmd.ExecuteNonQueryAsync();
+        }
+    }
 }

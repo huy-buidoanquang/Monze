@@ -73,6 +73,26 @@ public sealed partial class MonzeBot
             MonzeMessageBuilder.WelcomeSettings(current));
     }
 
+    private async Task HandleWelcomeQuickPreviewAsync(IInteractionContext context)
+    {
+        if (!await EnsurePrivateInteractionAsync(context))
+        {
+            return;
+        }
+
+        if (!await EnsureWelcomeAdministratorAsync(context))
+        {
+            return;
+        }
+
+        var outcome = await _app.GetWelcomePreviewAsync(
+            context.Channel.ClanId,
+            context.User.Id,
+            context.CancellationToken,
+            context.Channel.Id);
+        await UpdatePrivateInteractionAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
+    }
+
     private async Task HandleWelcomeSectionAsync(
         IInteractionContext context,
         WelcomeSetupSection section)

@@ -11,6 +11,7 @@ public sealed class MonzeCommandRateLimiter
     private readonly MonzeRateLimitOptions _options;
     private readonly TimeProvider _time;
     private readonly Dictionary<MonzeRateLimitKey, MonzeRateLimitWindow> _windows = new();
+    private readonly PriorityQueue<(MonzeRateLimitKey Key, long ExpiresAt), long> _expirations = new();
 
     public MonzeCommandRateLimiter(MonzeRateLimitOptions? options = null, TimeProvider? time = null)
     {
@@ -30,30 +31,43 @@ public sealed class MonzeCommandRateLimiter
         var now = _time.GetTimestamp();
         lock (_gate)
         {
+            if (_windows.TryGetValue(key, out var window))
+            {
+                if (now < window.ExpiresAt)
+                {
+                    if (window.Count >= rule.Limit)
+                    {
+                        retryAfter = _time.GetElapsedTime(now, window.ExpiresAt);
+                        return false;
+                    }
+
+                    _windows[key] = new MonzeRateLimitWindow(window.ExpiresAt, window.Count + 1);
+                    retryAfter = TimeSpan.Zero;
+                    return true;
+                }
+
+                var renewedExpiresAt = now + (long)(rule.Window.TotalSeconds * _time.TimestampFrequency);
+                _windows[key] = new MonzeRateLimitWindow(renewedExpiresAt, 1);
+                TrimExpiredHead(now, maxRemovals: 4);
+                _expirations.Enqueue((key, renewedExpiresAt), renewedExpiresAt);
+                retryAfter = TimeSpan.Zero;
+                return true;
+            }
+
             if (_windows.Count >= _options.MaxEntries)
             {
                 TrimOneExpired(now);
             }
-            if (_windows.Count >= _options.MaxEntries && !_windows.ContainsKey(key))
+
+            if (_windows.Count >= _options.MaxEntries)
             {
                 retryAfter = rule.Window;
                 return false;
             }
 
-            if (!_windows.TryGetValue(key, out var window) || now >= window.ExpiresAt)
-            {
-                _windows[key] = new MonzeRateLimitWindow(now + (long)(rule.Window.TotalSeconds * _time.TimestampFrequency), 1);
-                retryAfter = TimeSpan.Zero;
-                return true;
-            }
-
-            if (window.Count >= rule.Limit)
-            {
-                retryAfter = _time.GetElapsedTime(now, window.ExpiresAt);
-                return false;
-            }
-
-            _windows[key] = new MonzeRateLimitWindow(window.ExpiresAt, window.Count + 1);
+            var expiresAt = now + (long)(rule.Window.TotalSeconds * _time.TimestampFrequency);
+            _windows[key] = new MonzeRateLimitWindow(expiresAt, 1);
+            _expirations.Enqueue((key, expiresAt), expiresAt);
             retryAfter = TimeSpan.Zero;
             return true;
         }
@@ -106,26 +120,45 @@ public sealed class MonzeCommandRateLimiter
 
     private void TrimOneExpired(long now)
     {
-        if (_windows.Count == 0)
+        while (_expirations.TryPeek(out var entry, out var expiresAt))
         {
+            if (!_windows.TryGetValue(entry.Key, out var current) || current.ExpiresAt != entry.ExpiresAt)
+            {
+                _expirations.Dequeue();
+                continue;
+            }
+
+            if (expiresAt > now)
+            {
+                return;
+            }
+
+            _expirations.Dequeue();
+            _windows.Remove(entry.Key);
             return;
         }
+    }
 
-        MonzeRateLimitKey expiredKey = default;
-        var found = false;
-        foreach (var pair in _windows)
+    private void TrimExpiredHead(long now, int maxRemovals)
+    {
+        var removed = 0;
+        while (removed < maxRemovals && _expirations.TryPeek(out var entry, out var expiresAt))
         {
-            if (pair.Value.ExpiresAt <= now)
+            if (!_windows.TryGetValue(entry.Key, out var current) || current.ExpiresAt != entry.ExpiresAt)
             {
-                expiredKey = pair.Key;
-                found = true;
-                break;
+                _expirations.Dequeue();
+                removed++;
+                continue;
             }
-        }
 
-        if (found)
-        {
-            _windows.Remove(expiredKey);
+            if (expiresAt > now)
+            {
+                return;
+            }
+
+            _expirations.Dequeue();
+            _windows.Remove(entry.Key);
+            removed++;
         }
     }
 }

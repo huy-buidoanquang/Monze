@@ -5,12 +5,18 @@ public static class AiBudget
     public static bool TryConsume(int usedToday, int requested, int dailyCap, out int nextUsed)
     {
         nextUsed = usedToday;
-        if (requested <= 0 || usedToday + requested > dailyCap)
+        if (requested <= 0)
         {
             return false;
         }
 
-        nextUsed = usedToday + requested;
+        var total = (long)usedToday + requested;
+        if (total > dailyCap || total > int.MaxValue || total < int.MinValue)
+        {
+            return false;
+        }
+
+        nextUsed = (int)total;
         return true;
     }
 }

@@ -131,5 +131,36 @@ public sealed partial class G20MeetingSummaryComposerProperties
             string? avatarUrl,
             CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task RecordMemberJoinedAsync(
+            long clanId,
+            long userId,
+            bool isBot,
+            string? clanNick,
+            string? displayName,
+            string? username,
+            string? avatarUrl,
+            DateTimeOffset joinedAt,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task RecordMembersLeftAsync(
+            long clanId,
+            IReadOnlyList<long> userIds,
+            DateTimeOffset leftAt,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<bool> IsActiveMemberAsync(long clanId, long userId, CancellationToken cancellationToken)
+            => Task.FromResult(clanId == Clan && Labels.ContainsKey(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        public Task<UserProfileSnapshot?> FindByHandleAsync(long clanId, string handle, CancellationToken cancellationToken)
+            => Task.FromResult<UserProfileSnapshot?>(null);
+
+        public Task<IReadOnlyList<UserProfileSnapshot>> ListByHandlesAsync(long clanId, IReadOnlyList<string> handles, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<UserProfileSnapshot>>(Array.Empty<UserProfileSnapshot>());
+
+        public Task<IReadOnlyList<ClanMemberRosterEntry>> ListActiveMembersWithJoinTimeAsync(long clanId, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<ClanMemberRosterEntry>>(Array.Empty<ClanMemberRosterEntry>());
     }
 }

@@ -61,6 +61,10 @@ public sealed partial class MonzeBot
         var interactions = new InteractionRouter();
         RegisterPrivateButton(
             interactions,
+            MonzeButtonId.HelpHome,
+            ctx => HandleHelpPageAsync(ctx, "commands"));
+        RegisterPrivateButton(
+            interactions,
             MonzeButtonId.HelpMeeting,
             ctx => HandleHelpPageAsync(ctx, "meeting"));
         RegisterPrivateButton(
@@ -125,6 +129,10 @@ public sealed partial class MonzeBot
             HandleWelcomeSettingsAsync);
         RegisterPrivateButton(
             interactions,
+            MonzeButtonId.WelcomeQuickPreview,
+            HandleWelcomeQuickPreviewAsync);
+        RegisterPrivateButton(
+            interactions,
             MonzeButtonId.WelcomeGeneral,
             ctx => HandleWelcomeSectionAsync(ctx, WelcomeSetupSection.General));
         RegisterPrivateButton(
@@ -155,6 +163,34 @@ public sealed partial class MonzeBot
             interactions,
             MonzeButtonId.WelcomeCancel,
             HandleWelcomeCancelAsync);
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.RoleToggle,
+            HandleRoleToggleAsync);
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.RoleRefresh,
+            HandleRoleRefreshAsync);
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.RoleHelp,
+            ctx => HandleHelpPageAsync(ctx, "role"));
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.RoleRemovePrefix + "*",
+            HandleRoleRemoveAsync);
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.SetupRefresh,
+            HandleSetupRefreshAsync);
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.SetupHelp,
+            ctx => HandleHelpPageAsync(ctx, "setup"));
+        RegisterPrivateButton(
+            interactions,
+            MonzeButtonId.SetupRemovePrefix + "*",
+            HandleSetupRemoveAsync);
         client.MessageButtonClicked += evt =>
         {
             _ = ObserveDetachedAsync(RunHandlerAsync(token => DispatchButtonInteractionAsync(client, interactions, evt, token)));

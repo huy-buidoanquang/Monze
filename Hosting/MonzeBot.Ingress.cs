@@ -267,6 +267,46 @@ public sealed partial class MonzeBot
             return;
         }
 
+        if (message.SenderId > 0 && message.SenderId == _botId)
+        {
+            await _messages.UpsertMessageAsync(
+                new MessageSnapshot
+                {
+                    MessageId = message.MessageId,
+                    ChannelId = message.ChannelId,
+                    ClanId = message.ClanId,
+                    SenderId = message.SenderId,
+                    Content = message.Content ?? string.Empty,
+                    CreateTimeSeconds = message.CreateTimeSeconds
+                },
+                message.MessageId,
+                cancellationToken);
+            try
+            {
+                await _outbox.RecordObservedMessageAsync(
+                    message.ClanId,
+                    message.ChannelId,
+                    message.MessageId,
+                    Canonical(message.Content),
+                    message.CreateTimeSeconds,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(
+                    ex,
+                    "Observed outbox echo persistence failed for clan {ClanId} and channel {ChannelId}; SQLite copy kept.",
+                    message.ClanId,
+                    message.ChannelId);
+            }
+
+            return;
+        }
+
         if (message.SenderId > 0)
         {
             var profileKey = $"monze:profile-sync:{message.ClanId}:{message.SenderId}";

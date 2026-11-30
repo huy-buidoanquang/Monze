@@ -235,6 +235,8 @@ public sealed class MezonSimulator : IAsyncDisposable
 
         if (message.ReplyToMessageId is long replyTo && World.FindMessage(replyTo) is { } original)
         {
+            var originalSender = World.FindUser(original.SenderId);
+            var originalMember = World.FindMember(original.ClanId, original.SenderId);
             var refs = new MessageRefList();
             refs.Refs.Add(new MessageRef
             {
@@ -243,7 +245,10 @@ public sealed class MezonSimulator : IAsyncDisposable
                 RefType = 0,
                 Content = original.ContentJson,
                 MessageSenderId = original.SenderId,
-                MessageSenderUsername = World.FindUser(original.SenderId)?.Username ?? string.Empty
+                MessageSenderUsername = originalSender?.Username ?? string.Empty,
+                MessageSenderDisplayName = originalSender?.DisplayName ?? string.Empty,
+                MessageSenderClanNick = originalMember?.ClanNick ?? string.Empty,
+                MessageSenderAvatar = originalSender?.Avatar ?? string.Empty
             });
             proto.References = refs.ToByteString();
         }

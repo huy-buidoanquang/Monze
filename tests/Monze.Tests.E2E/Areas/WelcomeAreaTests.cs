@@ -31,16 +31,24 @@ public sealed class WelcomeAreaTests
         var text = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome message " + Template);
         var preview = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*monze welcome preview");
         var off = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome off");
+        var onCard = E2EActions.NewMessageAfter(host, on, GeneralId);
+        var quickPreview = await E2EActions.ClickAsync(host, GeneralId, onCard.MessageId, OwnerId, MonzeButtonId.WelcomeQuickPreview);
+        var quickClose = await E2EActions.ClickAsync(host, GeneralId, onCard.MessageId, OwnerId, MonzeButtonId.HelpClose);
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
             (on, ResponseKind.Ephemeral),
             (text, ResponseKind.Ephemeral),
             (preview, ResponseKind.Ephemeral),
-            (off, ResponseKind.Ephemeral)));
+            (off, ResponseKind.Ephemeral),
+            (quickPreview, ResponseKind.Update),
+            (quickClose, ResponseKind.Delete)));
         Assert.Contains(MonzeMessages.WelcomeEnabled, Answer(host, on));
         Assert.Contains(MonzeMessages.WelcomeMessageSaved, Answer(host, text));
         Assert.Contains(Template, Answer(host, preview));
         Assert.Contains(MonzeMessages.WelcomeDisabled, Answer(host, off));
-        Assert.Contains(MonzeButtonId.WelcomeSettings, E2EContent.Buttons(E2EActions.NewMessageAfter(host, on, GeneralId)));
+        Assert.Contains(MonzeButtonId.WelcomeSettings, E2EContent.Buttons(onCard));
+        Assert.Contains(MonzeButtonId.WelcomeQuickPreview, E2EContent.Buttons(onCard));
+        Assert.Contains(Template, E2EContent.Visible(E2EActions.LastUpdateAfter(host, quickPreview, onCard.MessageId)));
+        Assert.True(host.World.FindMessage(onCard.MessageId)!.Deleted);
         var stored = Assert.Single(await host.RowsAsync(
             "SELECT welcome_enabled, welcome_text, version FROM clan_settings WHERE clan_id = @clan;",
             ("clan", ClanId)));

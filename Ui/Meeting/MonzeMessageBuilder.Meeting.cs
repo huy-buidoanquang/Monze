@@ -24,23 +24,23 @@ public static partial class MonzeMessageBuilder
                 prefix.Length,
                 prefix.Length + label.Length);
 
-        if (!string.IsNullOrWhiteSpace(instruction)
-            || !string.IsNullOrWhiteSpace(invitation.ConversationTitle))
+        var embedTitle = string.IsNullOrWhiteSpace(invitation.ConversationTitle)
+            ? "Cuộc hội thoại"
+            : $"Cuộc hội thoại được lên lịch: {invitation.ConversationTitle!.Trim()}";
+        var embed = new MessageEmbedBuilder()
+            .SetTitle(embedTitle)
+            .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
+            .SetFooter("Monze · Meeting");
+        if (!string.IsNullOrWhiteSpace(instruction))
         {
-            var embedTitle = string.IsNullOrWhiteSpace(invitation.ConversationTitle)
-                ? "Cuộc hội thoại"
-                : $"Cuộc hội thoại được lên lịch: {invitation.ConversationTitle!.Trim()}";
-            var embed = new MessageEmbedBuilder()
-                .SetTitle(embedTitle)
-                .SetColor(MonzeEmbedColors.For(MonzeTone.Info));
-            if (!string.IsNullOrWhiteSpace(instruction))
-            {
-                embed.AddField(string.Empty, instruction.Trim());
-            }
-
-            builder.AddEmbed(embed.Build());
+            embed.AddField(string.Empty, instruction.Trim());
+        }
+        else
+        {
+            embed.AddField("Phòng voice", label);
         }
 
+        builder.AddEmbed(embed.Build());
         return builder.Build();
     }
     public static MessageContent MeetingSummary(string summary, long? replyToMessageId = null)
@@ -56,6 +56,7 @@ public static partial class MonzeMessageBuilder
                 .SetTitle("Tóm tắt cuộc họp")
                 .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
                 .AddField(string.Empty, string.IsNullOrWhiteSpace(summary) ? MonzeMessages.NoSummary : summary)
+                .SetFooter("Monze · Meeting")
                 .Build())
             .Build();
     }
@@ -71,23 +72,35 @@ public static partial class MonzeMessageBuilder
             summaryBuilder.SetReplyToMessageId(messageId);
         }
 
-        var summary = summaryBuilder
-            .AddEmbed(new MessageEmbedBuilder()
-                .SetTitle(presentation.Title)
-                .SetDescription(presentation.Description)
-                .SetUrl(presentation.TranscriptUrl)
-                .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-                .AddField("Người tham gia", presentation.Participants)
-                .AddField("Nội dung cuộc hội thoại", presentation.Content)
-                .AddField("Xem chi tiết", presentation.TranscriptUrl)
-                .Build())
-            .Build();
+        summaryBuilder.AddEmbed(new MessageEmbedBuilder()
+            .SetTitle(presentation.Title)
+            .SetDescription(presentation.Description)
+            .SetUrl(presentation.TranscriptUrl)
+            .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
+            .AddField("Người tham gia", presentation.Participants)
+            .AddField("Nội dung cuộc hội thoại", presentation.Content)
+            .AddField("Xem chi tiết", presentation.TranscriptUrl)
+            .SetFooter("Monze · Meeting")
+            .Build());
+        if (IsHttpsUrl(presentation.TranscriptUrl))
+        {
+            summaryBuilder.AddActionRow(new ButtonBuilder()
+                .AddButton(
+                    MonzeButtonId.MeetingTranscriptLink,
+                    "Xem bản ghi chi tiết",
+                    style: (int)MessageButtonStyle.Link,
+                    url: presentation.TranscriptUrl)
+                .BuildComponents());
+        }
+
+        var summary = summaryBuilder.Build();
 
         var actions = new MessageEmbedBuilder()
             .SetTitle(presentation.ActionItemsTitle)
             .SetDescription(presentation.Description)
             .SetUrl(presentation.TranscriptUrl)
-            .SetColor(MonzeEmbedColors.For(MonzeTone.Info));
+            .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
+            .SetFooter("Monze · Meeting");
         foreach (var item in presentation.ActionItems.Take(25))
         {
             actions.AddField(item.Name, item.Value);
@@ -128,6 +141,7 @@ public static partial class MonzeMessageBuilder
             .SetTitle("Mezon Agent")
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
             .AddField(string.Empty, status)
+            .SetFooter("Monze · Meeting")
             .Build();
         return new MessageContentBuilder()
             .SetText(text)
@@ -250,6 +264,13 @@ public static partial class MonzeMessageBuilder
             fields,
             [actions]);
     }
+
+    private static IReadOnlyList<MessageComponent> MeetingScheduleQuickActions(long scheduleId)
+        => new ButtonBuilder()
+            .AddButton(MeetingButtonId.Refresh, "Xem lịch họp", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MeetingButtonId.Schedule, "Lên lịch thêm", style: (int)MessageButtonStyle.Secondary)
+            .AddButton(MeetingButtonId.CancelFor(scheduleId), $"Hủy #{scheduleId}", style: (int)MessageButtonStyle.Danger)
+            .BuildComponents();
 
     private static string FormatScheduleTime(MeetingScheduleSummary schedule)
         => LocalSchedule.Describe(schedule.NextRunAt, schedule.TimeZoneId);

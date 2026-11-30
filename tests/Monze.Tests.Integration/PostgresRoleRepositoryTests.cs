@@ -9,6 +9,8 @@ namespace Monze.Tests;
 public sealed class PostgresRoleRepositoryTests
 {
     [DbFact]
+    [Req("REQ-ROLE-001")]
+    [Covers("port:IRoleRepository.ListGrantedRolesAsync", "port:IRoleRepository.ListRoleRulesAsync")]
     public async Task Role_rules_honor_enabled_state_and_concurrent_grants_are_idempotent()
     {
         var connectionString = PostgresTestConfiguration.ReadConnectionString();
@@ -39,6 +41,7 @@ public sealed class PostgresRoleRepositoryTests
                 false,
                 CancellationToken.None));
             Assert.Empty(await repository.ListEnabledRoleRulesAsync(clanId, CancellationToken.None));
+            Assert.Single(await repository.ListRoleRulesAsync(clanId, CancellationToken.None));
 
             var writes = new Task[16];
             for (var i = 0; i < writes.Length; i++)
@@ -60,6 +63,10 @@ public sealed class PostgresRoleRepositoryTests
             count.Parameters.AddWithValue("role", roleId);
             count.Parameters.AddWithValue("user", userId);
             Assert.Equal(1L, (long)(await count.ExecuteScalarAsync() ?? 0L));
+
+            var granted = await repository.ListGrantedRolesAsync(clanId, CancellationToken.None);
+            Assert.True(granted.TryGetValue(userId, out var roles));
+            Assert.Equal([roleId], roles!.ToArray());
         }
         finally
         {

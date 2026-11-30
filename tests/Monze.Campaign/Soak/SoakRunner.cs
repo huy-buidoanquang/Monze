@@ -123,6 +123,7 @@ public static class SoakRunner
             var driver = LoadDriver.Start(host, world, LoadWorkload.Full, context.Seed + i, start, start, end);
             driver.WaitForSchedule();
             await driver.StopAsync();
+            await Task.Delay(TimeSpan.FromSeconds(2));
             await host.Inbound.CloseSocketAsync();
             await Task.Delay(idle);
             driver.Tracker.Sweep();

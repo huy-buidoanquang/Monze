@@ -395,7 +395,7 @@ public static class ChaosRun
             .Invariant("failure-notice-once", "mỗi phiên summary_failed có đúng một thông báo lỗi", $"{report.FailureNotices} thông báo / {report.Failed} phiên", report.FailureNotices == report.Failed)
             .Invariant("ai-answered", "mọi lệnh AI (gửi trước 40 s cuối) được trả lời", $"{report.AiUnanswered} chưa trả lời / {report.AiSent}", report.AiUnanswered == 0)
             .Invariant("ai-recovered", "sau khi gỡ fault provider AI trả lời được", $"{report.AiAnsweredAfterRecovery} câu trả lời", report.AiAnsweredAfterRecovery > 0)
-            .Invariant("ai-budget-consistent", "ai_usage = tổng token của các lệnh đã gọi provider", $"{report.ActualTokens} / {report.ExpectedTokens}", report.ActualTokens == report.ExpectedTokens);
+            .Invariant("ai-budget-consistent", "ai_usage = tổng token của các lệnh AI trả lời thành công (lỗi provider được hoàn, CAND-05)", $"{report.ActualTokens} / {report.ExpectedTokens}", report.ActualTokens == report.ExpectedTokens);
         if (report.Burst > 0)
         {
             artifact.Metric("burstRooms", report.Burst)

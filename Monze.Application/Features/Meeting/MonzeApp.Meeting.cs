@@ -86,9 +86,15 @@ public sealed partial class MonzeApp
                 request.Kind,
                 next,
                 timeZoneId);
-            return nearby.Count == 0
-                ? Say(saved, title: MonzeMessages.TitleMeeting, tone: MonzeTone.Ok)
-                : Say(saved + "\n" + MonzeMessages.ScheduleOverlap(nearby), title: MonzeMessages.TitleMeeting, tone: MonzeTone.Warn);
+            return new CommandOutcome
+            {
+                Title = MonzeMessages.TitleMeeting,
+                Text = nearby.Count == 0
+                    ? saved
+                    : saved + "\n" + MonzeMessages.ScheduleOverlap(nearby),
+                Tone = nearby.Count == 0 ? MonzeTone.Ok : MonzeTone.Warn,
+                QuickMeetingScheduleId = scheduleId
+            };
         }
 
         var voice = await pickVoice(cancellationToken);

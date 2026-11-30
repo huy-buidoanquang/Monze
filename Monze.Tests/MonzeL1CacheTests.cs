@@ -108,4 +108,32 @@ public sealed class MonzeL1CacheTests
         Assert.True(cache.TryGet(replaced, out var entry));
         Assert.Equal(1_000, entry.Version);
     }
+
+    [Fact]
+    public void Exceeding_the_byte_budget_evicts_oldest_live_entries_and_skips_stale_tokens()
+    {
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        using var cache = new MonzeL1Cache(time);
+        var updated = new MonzeCacheKey(42, "settings", "updated");
+        cache.Set(updated, new ReadModelCacheEntry(1, "v1"), TimeSpan.FromHours(1), 64 * 1024);
+        cache.Set(updated, new ReadModelCacheEntry(2, "v2"), TimeSpan.FromHours(1), 64 * 1024);
+
+        var removed = new MonzeCacheKey(42, "settings", "removed");
+        cache.Set(removed, new ReadModelCacheEntry(1, "r"), TimeSpan.FromHours(1), 64 * 1024);
+        cache.Remove(removed);
+
+        var oldest = new MonzeCacheKey(42, "profile", "0");
+        for (var i = 0; i < 1_025; i++)
+        {
+            cache.Set(
+                new MonzeCacheKey(42, "profile", i.ToString()),
+                new ReadModelCacheEntry(1, "p"),
+                TimeSpan.FromHours(1),
+                64 * 1024);
+        }
+
+        Assert.False(cache.TryGet(updated, out _));
+        Assert.False(cache.TryGet(oldest, out _));
+        Assert.True(cache.TryGet(new MonzeCacheKey(42, "profile", "1024"), out _));
+    }
 }

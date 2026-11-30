@@ -84,4 +84,28 @@ public sealed class PostgresAuthorizationRepository : IAuthorizationRepository
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
+    public async Task<IReadOnlyList<long>> ListDelegatesAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT a.user_id
+            FROM clan_admin a
+            JOIN clan_registry c ON c.clan_id = a.clan_id
+            WHERE a.clan_id = @clan
+              AND c.inactive_reason IS NULL
+            ORDER BY a.user_id;
+            """, connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        var delegates = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            delegates.Add(reader.GetInt64(0));
+        }
+
+        return delegates;
+    }
+
 }

@@ -1,7 +1,7 @@
 {
   "schema": "monze.perf-baseline.v1",
-  "recordedUtc": "2026-10-08T10:21:44Z",
-  "runtime": ".NET 10.0.12",
+  "recordedUtc": "2026-11-28T20:21:58Z",
+  "runtime": ".NET 10.0.402",
   "os": "Microsoft Windows 10.0.26200",
   "processorCount": 14,
   "job": "ShortRun",
@@ -75,32 +75,32 @@
       "allocatedBytes": 144
     },
     "ParserBenchmarks.MeetingScheduleForm": {
-      "meanNs": 1861.47,
-      "allocatedBytes": 552
+      "meanNs": 1820.0,
+      "allocatedBytes": 544
     },
     "ParserBenchmarks.ScheduleNextDaily": {
-      "meanNs": 107.727,
+      "meanNs": 370.122,
       "allocatedBytes": 0
     },
     "RateLimiterBenchmarks.KnownKeyOverLimit": {
-      "meanNs": 18.012,
+      "meanNs": 20.64,
       "allocatedBytes": 0
     },
     "RateLimiterBenchmarks.NewKeyRejectedAtEntryBound": {
-      "meanNs": 12232.302,
+      "meanNs": 34.31,
       "allocatedBytes": 0
     },
     "RendererBenchmarks.HelpCommandsPage": {
-      "meanNs": 2243.811,
-      "allocatedBytes": 13816
+      "meanNs": 2600.0,
+      "allocatedBytes": 14096
     },
     "RendererBenchmarks.ResultCard": {
-      "meanNs": 479.576,
-      "allocatedBytes": 7168
+      "meanNs": 541.81,
+      "allocatedBytes": 7384
     },
     "RendererBenchmarks.WelcomeTemplate": {
-      "meanNs": 934.691,
-      "allocatedBytes": 6344
+      "meanNs": 960.13,
+      "allocatedBytes": 6376
     }
   }
 }

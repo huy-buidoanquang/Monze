@@ -299,5 +299,14 @@ public sealed class OutboxWorkflowTests(ITestOutputHelper output)
 
         public Task<IReadOnlySet<long>> FindRecordedMessagesAsync(IReadOnlyList<long> messageIds, CancellationToken cancellationToken)
             => Inner.FindRecordedMessagesAsync(messageIds, cancellationToken);
+
+        public Task RecordObservedMessageAsync(long clanId, long channelId, long messageId, string canonicalContent, long createdAtUnix, CancellationToken cancellationToken)
+            => Inner.RecordObservedMessageAsync(clanId, channelId, messageId, canonicalContent, createdAtUnix, cancellationToken);
+
+        public Task<IReadOnlyList<long>> FindObservedMessagesAsync(long clanId, long channelId, long notBeforeUnix, string canonicalContent, CancellationToken cancellationToken)
+            => Inner.FindObservedMessagesAsync(clanId, channelId, notBeforeUnix, canonicalContent, cancellationToken);
+
+        public Task PurgeObservedMessagesAsync(DateTimeOffset olderThan, CancellationToken cancellationToken)
+            => Inner.PurgeObservedMessagesAsync(olderThan, cancellationToken);
     }
 }

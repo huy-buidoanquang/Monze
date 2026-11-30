@@ -265,7 +265,7 @@ public sealed partial class MonzeBot
     private static string PrivateInteractionKey(long clanId, long channelId, long messageId)
         => $"monze:private-interaction:{clanId}:{channelId}:{messageId}";
 
-    private static bool HasInteractiveComponents(MessageContent content)
+    internal static bool HasInteractiveComponents(MessageContent content)
     {
         if (content.Components is { Count: > 0 } rows)
         {
@@ -321,11 +321,15 @@ public sealed partial class MonzeBot
         return false;
     }
 
-    private static bool IsInteractive(MessageComponent component)
-        => component.ComponentType is MessageComponentType.Button
-            or MessageComponentType.Select
-            or MessageComponentType.Input
-            or MessageComponentType.DatePicker
-            or MessageComponentType.Radio;
+    internal static bool IsInteractive(MessageComponent component)
+        => component switch
+        {
+            ButtonMessageComponent button => button.Style != (int)MessageButtonStyle.Link
+                && string.IsNullOrWhiteSpace(button.Url),
+            _ => component.ComponentType is MessageComponentType.Select
+                or MessageComponentType.Input
+                or MessageComponentType.DatePicker
+                or MessageComponentType.Radio
+        };
 
 }

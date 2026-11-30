@@ -266,9 +266,9 @@ public sealed class AgentAiTraffic
                     break;
             }
 
-            // MonzeApp.CompleteAiAsync spends (length + 3) / 4 tokens before
-            // calling the provider; busy, over-budget and rate-limited answers spend nothing.
-            if (final is AiResult.Answered or AiResult.ProviderEmpty)
+            // MonzeApp.CompleteAiAsync refunds tokens when the provider fails
+            // or returns empty (CAND-05); only answered calls spend tokens.
+            if (final is AiResult.Answered)
             {
                 expectedTokens += (AiInput.Length + 3) / 4;
             }

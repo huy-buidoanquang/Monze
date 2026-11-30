@@ -37,6 +37,7 @@ public class IngressCallbackBenchmarks
             clans: null!,
             authorization: null!,
             welcome: null!,
+            roles: null!,
             meeting: null!,
             scheduledMeeting: null!,
             scheduling: null!,

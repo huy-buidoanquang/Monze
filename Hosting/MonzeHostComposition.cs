@@ -117,9 +117,9 @@ internal static class MonzeHostComposition
             Timeout = 5,
             CommandTimeout = 15
         };
-        var dataSource = NpgsqlDataSource.Create(postgresBuilder.ConnectionString);
-        builder.Services.AddSingleton(dataSource);
-        builder.Services.AddSingleton(new PostgresConnection(postgresBuilder.ConnectionString));
+        var connectionString = postgresBuilder.ConnectionString;
+        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        builder.Services.AddSingleton(new PostgresConnection(connectionString));
         builder.Services.AddSingleton<IClanRegistryRepository, PostgresClanRegistryRepository>();
         builder.Services.AddSingleton<IAuthorizationRepository, PostgresAuthorizationRepository>();
         builder.Services.AddSingleton<IWelcomeRepository, PostgresWelcomeRepository>();

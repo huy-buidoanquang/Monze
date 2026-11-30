@@ -5,4 +5,6 @@ internal readonly record struct WelcomeIngressItem(
     long UserId,
     bool IsBot,
     string Username,
-    string DisplayName);
+    string DisplayName,
+    string AvatarUrl,
+    DateTimeOffset JoinedAt);

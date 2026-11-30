@@ -48,4 +48,24 @@ public interface IOutboxRepository
 
     /// <summary>Which of <paramref name="messageIds"/> are already recorded as a delivered outbox message.</summary>
     Task<IReadOnlySet<long>> FindRecordedMessagesAsync(IReadOnlyList<long> messageIds, CancellationToken cancellationToken);
+
+    /// <summary>Records a bot message observed via gateway echo or send acknowledgement for outbox reconciliation.</summary>
+    Task RecordObservedMessageAsync(
+        long clanId,
+        long channelId,
+        long messageId,
+        string canonicalContent,
+        long createdAtUnix,
+        CancellationToken cancellationToken);
+
+    /// <summary>Finds observed bot message ids matching canonical content in a channel on or after <paramref name="notBeforeUnix"/>.</summary>
+    Task<IReadOnlyList<long>> FindObservedMessagesAsync(
+        long clanId,
+        long channelId,
+        long notBeforeUnix,
+        string canonicalContent,
+        CancellationToken cancellationToken);
+
+    /// <summary>Deletes observed bot message entries older than <paramref name="olderThan"/>.</summary>
+    Task PurgeObservedMessagesAsync(DateTimeOffset olderThan, CancellationToken cancellationToken);
 }

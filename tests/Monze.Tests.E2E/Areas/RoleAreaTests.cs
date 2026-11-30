@@ -1,8 +1,10 @@
 using Mezon.Net.Core;
 using Monze.Application.Commands;
+using Monze.Domain;
 using Monze.Simulator;
 using Monze.Testing;
 using Monze.Tests.E2E.Harness;
+using Monze.Ui;
 using Xunit;
 using static Monze.Tests.E2E.Harness.AreaWorld;
 
@@ -30,7 +32,7 @@ public sealed class RoleAreaTests
         var mark = await E2EOracles.MarkAsync(host);
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
-        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Reply), (on, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
         Assert.Contains("Đã lưu rule join cho role Developer.", Answer(host, rule));
         Assert.Contains(MonzeMessages.RoleAutomationEnabled, Answer(host, on));
         Assert.True(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
@@ -55,7 +57,7 @@ public sealed class RoleAreaTests
         await host.Inbound.UserAddedAsync(ClanId, LateJoinerId);
         await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Welcome event ignored because welcome is disabled", StringComparison.Ordinal), 2);
         var remove = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join remove Developer");
-        await E2EOracles.AssertAsync(host, off, ScenarioExpectation.Of((disable, ResponseKind.Reply), (remove, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, off, ScenarioExpectation.Of((disable, ResponseKind.Ephemeral), (remove, ResponseKind.Ephemeral)));
         Assert.Contains(MonzeMessages.RoleAutomationDisabled, Answer(host, disable));
         Assert.Contains("Đã xóa rule join cho role Developer.", Answer(host, remove));
         Assert.DoesNotContain(host.Recorder.Since(off.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
@@ -79,6 +81,14 @@ public sealed class RoleAreaTests
     public async Task Tenure_scan_assigns_after_the_threshold_and_never_to_a_holder()
     {
         await using var host = await E2EActions.StartAsync("role_tenure");
+        await SeedRosterMemberAsync(host, AdminId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, DateTimeOffset.UtcNow.AddDays(-1));
+        await host.ScalarAsync<int>(
+            "INSERT INTO role_grant(clan_id, role_id, user_id) VALUES (@clan, @role, @user) ON CONFLICT DO NOTHING RETURNING 1;",
+            ("clan", ClanId),
+            ("role", VeteranRoleId),
+            ("user", AdminId));
         var mark = await E2EOracles.MarkAsync(host);
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
@@ -86,20 +96,20 @@ public sealed class RoleAreaTests
         // Member joined 40 days ago; member2 1 day ago; the admin holds the role already.
         var first = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, mark.Sequence);
         await ScanQuietAsync(host);
-        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Reply), (on, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
         Assert.Contains("Đã lưu rule tenure cho role Veteran.", Answer(host, rule));
         Assert.Equal(new[] { MemberId }, first.AddedUserIds);
         Assert.Single(host.Recorder.Since(mark.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
-        Assert.Equal(new[] { MemberId }, await GrantsAsync(host, VeteranRoleId));
+        Assert.Equal(new[] { AdminId, MemberId }, await GrantsAsync(host, VeteranRoleId));
 
         var warp = await E2EOracles.MarkAsync(host);
-        host.World.AddMember(ClanId, Member2Id, joinedAt: DateTimeOffset.UtcNow.AddDays(-31));
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, DateTimeOffset.UtcNow.AddDays(-31));
         var second = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, warp.Sequence);
         await ScanQuietAsync(host);
         await E2EOracles.AssertAsync(host, warp, new ScenarioExpectation());
         Assert.Equal(new[] { Member2Id }, second.AddedUserIds);
         Assert.Single(host.Recorder.Since(warp.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
-        Assert.Equal(new[] { MemberId, Member2Id }, await GrantsAsync(host, VeteranRoleId));
+        Assert.Equal(new[] { AdminId, MemberId, Member2Id }, await GrantsAsync(host, VeteranRoleId));
         Assert.DoesNotContain(host.Recorder.Actions, static action => action.Kind == SimActionKind.RoleAssignment && action.AddedUserIds.Contains(AdminId));
     }
 
@@ -109,6 +119,7 @@ public sealed class RoleAreaTests
     public async Task A_failed_role_update_grants_nothing_and_the_next_scan_retries()
     {
         await using var host = await E2EActions.StartAsync("role_fail");
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
         host.Simulator.Faults.Fail(SimOperations.UpdateRole, MezonStatusCode.PermissionDenied, detail: "bot lacks manage-roles");
         var mark = await E2EOracles.MarkAsync(host);
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
@@ -118,7 +129,7 @@ public sealed class RoleAreaTests
         await ScanQuietAsync(host);
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((rule, ResponseKind.Reply), (on, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)).Inputs,
             AllowedWarnings = ["Role assignment API failed"]
         });
         Assert.Equal((int)MezonStatusCode.PermissionDenied, attempts[0].ResponseCode);
@@ -135,10 +146,10 @@ public sealed class RoleAreaTests
     }
 
     /// <summary>
-    /// Regression for CAND-23 (Monze's part): the periodic scan applies a join
-    /// rule to the members it lists, and ListClanUsers carries no bot flag, so
-    /// Monze used to grant the role to itself. It now skips its own account;
-    /// other bots still need the platform's flag (docs/mezon-net-handoff.md).
+    /// Regression for CAND-23: the periodic scan reads the local roster
+    /// populated by ClanUserAdded (carrying is_bot), so neither Monze itself
+    /// nor any other observed bot is ever granted a role, and a removed member
+    /// is skipped too.
     /// </summary>
     [DbFact]
     [Req("REQ-ROLE-001")]
@@ -149,27 +160,120 @@ public sealed class RoleAreaTests
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
 
-        // An on-join rule is for members who join after it is set (CAND-22): Monze and a member
-        // join after it here without a join event (joins the bot missed), which the scan catches up on.
-        foreach (var userId in new[] { Member2Id, BotId })
-        {
-            var member = host.World.FindMember(ClanId, userId)!;
-            host.World.AddMember(ClanId, userId, member.ClanNick, DateTimeOffset.UtcNow.AddMinutes(1), member.RoleIds);
-        }
+        var future = DateTimeOffset.UtcNow.AddMinutes(1);
+        await SeedRosterMemberAsync(host, Member2Id, isBot: false, future);
+        await SeedRosterMemberAsync(host, BotId, isBot: true, future);
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, future);
+        await host.Inbound.UserRemovedAsync(ClanId, MemberId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;", ("clan", ClanId), ("user", MemberId)) == 1,
+            "removed member to be marked left");
+        await host.Inbound.UserAddedAsync(ClanId, OtherBotId, isBot: true);
 
         // The scan grants member by member; let it finish before checking that it stays quiet.
         await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, mark.Sequence);
         await host.Recorder.WaitForQuietAsync(TimeSpan.FromSeconds(1.5), E2EOracles.Timeout);
         await ScanQuietAsync(host);
-        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Reply), (on, ResponseKind.Reply)));
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
         var granted = host.Recorder.Since(mark.Sequence)
             .Where(static action => action.Kind == SimActionKind.RoleAssignment)
             .SelectMany(static action => action.AddedUserIds)
             .ToList();
         Assert.Equal(new[] { Member2Id }, granted.Distinct());
         Assert.DoesNotContain(BotId, granted);
+        Assert.DoesNotContain(OtherBotId, granted);
+        Assert.DoesNotContain(MemberId, granted);
         Assert.DoesNotContain(BotId, await GrantsAsync(host, DeveloperRoleId));
+        Assert.DoesNotContain(OtherBotId, await GrantsAsync(host, DeveloperRoleId));
+        Assert.DoesNotContain(MemberId, await GrantsAsync(host, DeveloperRoleId));
     }
+
+    [DbFact]
+    [Req("REQ-ROLE-001")]
+    [Covers("btn:monze_role_toggle", "btn:monze_role_refresh", "btn:monze_role_help", "btn:monze_role_remove:")]
+    public async Task Role_dashboard_toggles_automation_removes_rules_and_rejects_non_admins_and_forged_clicks()
+    {
+        await using var host = await E2EActions.StartAsync("role_dashboard", timings: static timings => timings with { RoleScanInterval = TimeSpan.FromHours(1) });
+        var mark = await E2EOracles.MarkAsync(host);
+        var inputs = new List<InputExpectation>();
+
+        var joinRule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
+        inputs.Add(new(joinRule, ResponseKind.Ephemeral));
+        var tenureRule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
+        inputs.Add(new(tenureRule, ResponseKind.Ephemeral));
+
+        var open = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role");
+        inputs.Add(new(open, ResponseKind.Ephemeral));
+        var dashboard = E2EActions.NewMessageAfter(host, open, GeneralId);
+        var card = dashboard.MessageId;
+        Assert.Contains("Đang bật tự động cấp role", E2EContent.Visible(dashboard));
+        Assert.Contains("Developer", E2EContent.Visible(dashboard));
+        Assert.Contains("Veteran", E2EContent.Visible(dashboard));
+        Assert.Contains(MonzeButtonId.RoleToggle, E2EContent.Buttons(dashboard));
+        Assert.Contains(MonzeButtonId.RoleRemoveFor(RoleRuleKind.OnJoin, DeveloperRoleId), E2EContent.Buttons(dashboard));
+        Assert.Contains(MonzeButtonId.RoleRemoveFor(RoleRuleKind.Tenure, VeteranRoleId), E2EContent.Buttons(dashboard));
+
+        var toggleOff = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleToggle);
+        inputs.Add(new(toggleOff, ResponseKind.Update));
+        Assert.Contains("Đang tắt tự động cấp role", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOff, card)));
+        Assert.False(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
+
+        var toggleOn = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleToggle);
+        inputs.Add(new(toggleOn, ResponseKind.Update));
+        Assert.Contains("Đang bật tự động cấp role", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOn, card)));
+        Assert.True(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
+
+        var removeJoin = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleRemoveFor(RoleRuleKind.OnJoin, DeveloperRoleId));
+        inputs.Add(new(removeJoin, ResponseKind.Update));
+        var afterRemove = E2EActions.LastUpdateAfter(host, removeJoin, card);
+        Assert.DoesNotContain("Developer", E2EContent.Visible(afterRemove));
+        Assert.Contains("Veteran", E2EContent.Visible(afterRemove));
+        Assert.Equal(1L, await host.ScalarAsync<long>("SELECT count(*) FROM role_rule WHERE clan_id = @clan;", ("clan", ClanId)));
+
+        var refresh = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleRefresh);
+        inputs.Add(new(refresh, ResponseKind.Update));
+        Assert.Contains("Veteran", E2EContent.Visible(E2EActions.LastUpdateAfter(host, refresh, card)));
+
+        var help = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleHelp);
+        inputs.Add(new(help, ResponseKind.Update));
+        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.LastUpdateAfter(host, help, card)).Embeds![0].Title);
+
+        var memberRole = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*role");
+        inputs.Add(new(memberRole, ResponseKind.Ephemeral));
+        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.NewMessageAfter(host, memberRole, GeneralId)).Embeds![0].Title);
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
+
+        var attack = await E2EOracles.MarkAsync(host, snapshot: true);
+        var chat = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, Member2Id, "probe"));
+        var forged = await E2EActions.ForgeClickAsync(host, GeneralId, chat.MessageId, OwnerId, MonzeButtonId.RoleToggle);
+        await E2EOracles.AssertAsync(host, attack, new ScenarioExpectation
+        {
+            Inputs = ScenarioExpectation.Of((chat, ResponseKind.None), (forged, ResponseKind.None)).Inputs,
+            Unauthorized = true
+        });
+        Assert.True(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
+
+        var closeMark = await E2EOracles.MarkAsync(host);
+        var close = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.HelpClose);
+        await E2EOracles.AssertAsync(host, closeMark, ScenarioExpectation.Of((close, ResponseKind.Delete)));
+        Assert.True(host.World.FindMessage(card)!.Deleted);
+    }
+
+    private static Task<int> SeedRosterMemberAsync(MonzeE2EHost host, long userId, bool isBot, DateTimeOffset joinedAt)
+        => host.ScalarAsync<int>(
+            """
+            INSERT INTO clan_user_profile(clan_id, user_id, is_bot, joined_at, left_at)
+            VALUES (@clan, @user, @is_bot, @joined_at, NULL)
+            ON CONFLICT (clan_id, user_id) DO UPDATE
+            SET is_bot = EXCLUDED.is_bot, joined_at = EXCLUDED.joined_at, left_at = NULL
+            RETURNING 1;
+            """,
+            ("clan", ClanId),
+            ("user", userId),
+            ("is_bot", isBot),
+            ("joined_at", joinedAt));
 
     /// <summary>Two scan intervals without a new assignment.</summary>
     private static async Task ScanQuietAsync(MonzeE2EHost host)

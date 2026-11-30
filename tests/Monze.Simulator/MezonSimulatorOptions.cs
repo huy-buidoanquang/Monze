@@ -47,6 +47,20 @@ public sealed class MezonSimulatorOptions
     /// </summary>
     public int? ClanDiscoveryLimit { get; init; } = 100;
 
+    /// <summary>
+    /// When true, ListClanDescs honours request.Limit and request.Cursor
+    /// (keyset pagination ordered by clan_id ASC, DEF-06 fix). Default false
+    /// mirrors the unpatched server that ignores limit and cursor.
+    /// </summary>
+    public bool SupportsClanPagination { get; init; }
+
+    /// <summary>
+    /// Mirror mezon-proto-server's bot socket API allowlist (pipeline_api.c):
+    /// bot sessions receive HTTP 403 Permission denied. for blocked APIs such
+    /// as ListClanUsers and ListChannelMessages (F-122).
+    /// </summary>
+    public bool EnforceBotApiAllowlist { get; init; } = true;
+
     /// <summary>Lifetime of issued session tokens.</summary>
     public TimeSpan SessionLifetime { get; init; } = TimeSpan.FromHours(24);
 

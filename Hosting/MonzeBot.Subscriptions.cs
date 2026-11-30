@@ -12,6 +12,7 @@ public sealed partial class MonzeBot
         client.ChannelUpdated += OnChannelUpdatedAsync;
         client.ChannelDeleted += OnChannelDeletedAsync;
         client.ClanUserAdded += EnqueueWelcomeAsync;
+        client.UserClanRemovedData += OnUserClanRemovedAsync;
         client.VoiceJoined += OnVoiceJoinedAsync;
         client.VoiceLeaved += OnVoiceLeavedAsync;
         client.VoiceEnded += OnVoiceEndedAsync;
@@ -29,6 +30,7 @@ public sealed partial class MonzeBot
 
     private void SubscribeConnectionEvents(MezonClient client)
     {
+        client.Log += OnClientLogAsync;
         client.Connected += () => OnClientConnectedAsync(client);
         client.Disconnected += OnClientDisconnectedAsync;
         client.Reconnecting += OnClientReconnectingAsync;

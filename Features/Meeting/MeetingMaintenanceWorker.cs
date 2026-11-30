@@ -9,6 +9,7 @@ public sealed class MeetingMaintenanceWorker(
     IMeetingRepository meeting,
     ICommandInboxRepository commandInbox,
     IInteractionInboxRepository interactionInbox,
+    IOutboxRepository outbox,
     ITranscriptClient transcript,
     MeetingSummaryComposer summaryComposer,
     StartupReadiness readiness,
@@ -22,6 +23,7 @@ public sealed class MeetingMaintenanceWorker(
         var nextInboxPurge = time.GetUtcNow();
         var nextCommandInboxPurge = nextInboxPurge;
         var nextInteractionInboxPurge = nextInboxPurge;
+        var nextObservedOutboxPurge = nextInboxPurge;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -45,6 +47,12 @@ public sealed class MeetingMaintenanceWorker(
                 {
                     await interactionInbox.PurgeAsync(now - timings.InboxRetention, stoppingToken);
                     nextInteractionInboxPurge = now + timings.InboxPurgeInterval;
+                }
+
+                if (now >= nextObservedOutboxPurge)
+                {
+                    await outbox.PurgeObservedMessagesAsync(now - timings.InboxRetention, stoppingToken);
+                    nextObservedOutboxPurge = now + timings.InboxPurgeInterval;
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

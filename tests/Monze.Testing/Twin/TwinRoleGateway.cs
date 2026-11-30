@@ -193,6 +193,36 @@ public sealed class TwinRoleGateway : IMezonRoleGateway
         return Task.FromResult(notFound);
     }
 
+    public Task<IReadOnlyDictionary<long, string>> ListRoleLabelsAsync(
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var labels = new Dictionary<long, string>();
+        if (clanId <= 0)
+        {
+            return Task.FromResult<IReadOnlyDictionary<long, string>>(labels);
+        }
+
+        lock (_gate)
+        {
+            if (_roles.TryGetValue(clanId, out var roles))
+            {
+                var count = Math.Min(roles.Count, RoleListLimit);
+                for (var i = 0; i < count; i++)
+                {
+                    var role = roles[i];
+                    if (role.Id > 0 && !string.IsNullOrWhiteSpace(role.Title))
+                    {
+                        labels[role.Id] = role.Title.Trim();
+                    }
+                }
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<long, string>>(labels);
+    }
+
     public Task<RoleAssignmentResult> AddUserToRoleAsync(
         long clanId,
         long roleId,

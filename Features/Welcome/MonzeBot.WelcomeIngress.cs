@@ -16,15 +16,44 @@ namespace Monze;
 
 public sealed partial class MonzeBot
 {
+    private async Task OnUserClanRemovedAsync(UserClanRemovedEventData evt)
+    {
+        if (evt.ClanId <= 0 || evt.UserIds.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _userProfiles.RecordMembersLeftAsync(
+                evt.ClanId,
+                evt.UserIds,
+                _time.GetUtcNow(),
+                _runtimeToken);
+        }
+        catch (OperationCanceledException) when (_runtimeToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", evt.ClanId);
+        }
+    }
+
     private Task EnqueueWelcomeAsync(AddClanUserEventEventData evt)
     {
         var added = (AddClanUserEventResponse)evt;
+        var joinedAt = added.User.CreateTimeSecond > 0
+            ? DateTimeOffset.FromUnixTimeSeconds(added.User.CreateTimeSecond)
+            : _time.GetUtcNow();
         var item = new WelcomeIngressItem(
             added.ClanId,
             added.User.UserId,
             added.User.IsBot,
             added.User.Username,
-            added.User.DisplayName);
+            added.User.DisplayName,
+            added.User.Avatar ?? string.Empty,
+            joinedAt);
         _logger.LogInformation(
             "Welcome join event received and queued. IsBot={IsBot}.",
             item.IsBot);
@@ -86,6 +115,31 @@ public sealed partial class MonzeBot
                     _logger.LogInformation("Monze was added to a clan; refreshing the clan registry.");
                     await RefreshClansAsync(client, cancellationToken);
                     continue;
+                }
+
+                if (item.ClanId > 0 && item.UserId > 0)
+                {
+                    try
+                    {
+                        await _userProfiles.RecordMemberJoinedAsync(
+                            item.ClanId,
+                            item.UserId,
+                            item.IsBot,
+                            null,
+                            item.DisplayName,
+                            item.Username,
+                            item.AvatarUrl,
+                            item.JoinedAt,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Roster join update failed for clan {ClanId}.", item.ClanId);
+                    }
                 }
 
                 if (item.IsBot || item.ClanId == 0 || item.UserId == 0)
@@ -298,32 +352,37 @@ public sealed partial class MonzeBot
         // configured text when a lookup fails. Each lookup is isolated so one
         // failure does not silently drop the others, and every failure is
         // logged because an unresolved placeholder is visible to the member.
-        try
+        var userPlaceholders = WelcomeMessageRenderer.ExtractUserPlaceholders(settings);
+        if (userPlaceholders.Count > 0)
         {
-            var memberList = await client.ListClanUsersAsync(
-                item.ClanId,
-                new RequestOptions { SocketSendTimeout = 5_000 });
-            for (var i = 0; i < memberList.ClanUsers.Count; i++)
+            try
             {
-                var member = memberList.ClanUsers[i];
-                var label = FirstWelcomeLabel(
-                    member.ClanNick,
-                    member.User.DisplayName,
-                    member.User.Username);
-                if (member.User.Id == item.UserId)
+                var matchedProfiles = await _userProfiles.ListByHandlesAsync(
+                    item.ClanId,
+                    userPlaceholders,
+                    cancellationToken);
+                for (var i = 0; i < matchedProfiles.Count; i++)
                 {
-                    newUserLabel = label;
-                }
+                    var profile = matchedProfiles[i];
+                    var label = FirstWelcomeLabel(
+                        profile.ClanNick,
+                        profile.DisplayName,
+                        profile.Username);
+                    if (profile.UserId == item.UserId)
+                    {
+                        newUserLabel = label;
+                    }
 
-                AddWelcomeTarget(users, member.User.Id, label);
-                AddWelcomeTarget(users, member.User.Id, member.User.Username);
-                AddWelcomeTarget(users, member.User.Id, member.User.DisplayName);
-                AddWelcomeTarget(users, member.User.Id, member.ClanNick);
+                    AddWelcomeTarget(users, profile.UserId, label);
+                    AddWelcomeTarget(users, profile.UserId, profile.Username);
+                    AddWelcomeTarget(users, profile.UserId, profile.DisplayName);
+                    AddWelcomeTarget(users, profile.UserId, profile.ClanNick);
+                }
             }
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(ex, "Welcome member lookup failed; user placeholders stay as plain text.");
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Welcome member lookup failed; user placeholders stay as plain text.");
+            }
         }
 
         Mezon.Net.Sdk.Entities.Clan? clan = null;

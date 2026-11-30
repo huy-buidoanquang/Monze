@@ -41,6 +41,19 @@ public sealed partial class SimTransporter
 
     private Reply AnswerApi(int cid, ApiRequestEvent request, SimFault? fault)
     {
+        if (_simulator.Options.EnforceBotApiAllowlist && IsBotBlockedApi(request.ApiName))
+        {
+            _simulator.Recorder.Record(new SimAction
+            {
+                Kind = SimActionKind.ApiRead,
+                Operation = request.ApiName,
+                SessionId = SessionId,
+                ResponseCode = 403,
+                Fault = fault?.Kind
+            });
+            return new Reply([ApiError(cid, 403, "Permission denied.")]);
+        }
+
         ApiCall? call;
         try
         {
@@ -92,7 +105,25 @@ public sealed partial class SimTransporter
         return new ApiCall(draft, () =>
         {
             var list = new ClanDescList();
-            foreach (var clan in World.ClansOf(BotId).Take(_simulator.Options.ClanDiscoveryLimit ?? int.MaxValue))
+            IEnumerable<SimClan> query = World.ClansOf(BotId);
+            if (_simulator.Options.SupportsClanPagination)
+            {
+                if (!string.IsNullOrWhiteSpace(request.Cursor)
+                    && long.TryParse(request.Cursor, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var afterId)
+                    && afterId > 0)
+                {
+                    query = query.Where(clan => clan.Id > afterId);
+                }
+
+                var pageSize = request.Limit > 0 ? Math.Min(request.Limit, 100) : 100;
+                query = query.Take(pageSize);
+            }
+            else
+            {
+                query = query.Take(_simulator.Options.ClanDiscoveryLimit ?? int.MaxValue);
+            }
+
+            foreach (var clan in query)
             {
                 list.Clandesc.Add(new ClanDesc
                 {
@@ -464,8 +495,18 @@ public sealed partial class SimTransporter
         return World.IsMember(clanId, BotId) ? null : MezonStatusCode.PermissionDenied;
     }
 
+    private static bool IsBotBlockedApi(string apiName)
+        => apiName is SimOperations.ListClanUsers
+            or SimOperations.ListChannelMessages
+            or "ListRoleUsers"
+            or "ListQuickMenuAccess"
+            or "UploadAttachmentFile";
+
     private static Frame ApiError(int cid, MezonStatusCode code, string detail)
-        => new(MezonMessageType.Api, cid, (int)code, Encoding.UTF8.GetBytes(detail), Tracked: false);
+        => ApiError(cid, (int)code, detail);
+
+    private static Frame ApiError(int cid, int rawCode, string detail)
+        => new(MezonMessageType.Api, cid, rawCode, Encoding.UTF8.GetBytes(detail), Tracked: false);
 
     private SimWorld World => _simulator.World;
 

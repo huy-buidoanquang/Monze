@@ -18,7 +18,8 @@ internal sealed class BusinessSnapshot
         "schema_migrations",
         "command_inbox",
         "interaction_inbox",
-        "clan_user_profile"
+        "clan_user_profile",
+        "outbox_observed_message"
     };
 
     private BusinessSnapshot(IReadOnlyDictionary<string, IReadOnlyList<string>> tables)

@@ -133,9 +133,10 @@ internal static class E2EActions
         long userId,
         string text,
         IReadOnlyList<long>? mentions = null,
-        long clanId = AreaWorld.ClanId)
+        long clanId = AreaWorld.ClanId,
+        long? replyTo = null)
     {
-        var push = await host.Inbound.SayAsync(clanId, channelId, userId, text, mentions: mentions);
+        var push = await host.Inbound.SayAsync(clanId, channelId, userId, text, replyTo: replyTo, mentions: mentions);
         if (push.DeliveredSessions != 1)
         {
             throw new InvalidOperationException($"Command '{text}' reached {push.DeliveredSessions} bot sessions.");

@@ -159,4 +159,83 @@ public sealed partial class PostgresOutboxRepository
 
         return recorded;
     }
+
+    public async Task RecordObservedMessageAsync(
+        long clanId,
+        long channelId,
+        long messageId,
+        string canonicalContent,
+        long createdAtUnix,
+        CancellationToken cancellationToken)
+    {
+        if (clanId <= 0 || channelId <= 0 || messageId <= 0 || string.IsNullOrEmpty(canonicalContent))
+        {
+            return;
+        }
+
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO outbox_observed_message(
+                clan_id, channel_id, message_id, canonical_content, created_at_unix, observed_at)
+            VALUES (@clan, @channel, @message, @content, @created, now())
+            ON CONFLICT (channel_id, message_id) DO NOTHING;
+            """,
+            connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        command.Parameters.AddWithValue("channel", channelId);
+        command.Parameters.AddWithValue("message", messageId);
+        command.Parameters.AddWithValue("content", canonicalContent);
+        command.Parameters.AddWithValue("created", createdAtUnix);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<long>> FindObservedMessagesAsync(
+        long clanId,
+        long channelId,
+        long notBeforeUnix,
+        string canonicalContent,
+        CancellationToken cancellationToken)
+    {
+        if (clanId <= 0 || channelId <= 0 || string.IsNullOrEmpty(canonicalContent))
+        {
+            return Array.Empty<long>();
+        }
+
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT message_id
+            FROM outbox_observed_message
+            WHERE clan_id = @clan
+              AND channel_id = @channel
+              AND (created_at_unix <= 0 OR created_at_unix >= @not_before)
+              AND canonical_content = @content
+            ORDER BY message_id ASC
+            LIMIT 100;
+            """,
+            connection);
+        command.Parameters.AddWithValue("clan", clanId);
+        command.Parameters.AddWithValue("channel", channelId);
+        command.Parameters.AddWithValue("not_before", notBeforeUnix);
+        command.Parameters.AddWithValue("content", canonicalContent);
+        var ids = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
+    }
+
+    public async Task PurgeObservedMessagesAsync(DateTimeOffset olderThan, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "DELETE FROM outbox_observed_message WHERE observed_at < @older_than;",
+            connection);
+        command.Parameters.AddWithValue("older_than", olderThan);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
 }
