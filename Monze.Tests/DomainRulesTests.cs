@@ -36,8 +36,15 @@ public class DomainRulesTests
     [Fact]
     public void Empty_discovery_does_not_deactivate_known_clans()
     {
-        Assert.True(ClanDiscovery.ListLooksIncomplete(0, 1));
-        Assert.False(ClanDiscovery.ListLooksIncomplete(0, 0));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(false, 0, 1));
+        Assert.False(ClanDiscovery.ListLooksIncomplete(false, 0, 0));
+    }
+
+    [Fact]
+    public void Only_a_discovery_cut_short_is_incomplete_whatever_its_size()
+    {
+        Assert.False(ClanDiscovery.ListLooksIncomplete(false, 150, 150));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(true, 100, 150));
     }
 
     [Fact]

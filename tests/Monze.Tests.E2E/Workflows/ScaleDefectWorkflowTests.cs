@@ -173,4 +173,88 @@ public sealed class ScaleDefectWorkflowTests(ITestOutputHelper output)
             MonzeMessages.WelcomeEnabled,
             E2EContent.Visible(E2EActions.NewMessageAfter(host, item.Command, item.Channel))));
     }
+
+    /// <summary>
+    /// Discovery pages past 100 clans and knows when the list is cut short,
+    /// but the deactivation step still took any list of 100 clans or more
+    /// for an incomplete one, so a clan that removed Monze stayed active.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-CONN-001")]
+    public async Task A_clan_that_removed_monze_is_deactivated_among_more_than_100()
+    {
+        const int clans = 120;
+        const long firstClan = 1_840_000_000_510_000_000L;
+        const long firstChannel = 1_840_000_000_610_000_000L;
+        const long kicked = firstClan + 7;
+        var world = new SimWorld()
+            .WithBot(BotId, "monze-area", E2ECanaries.MezonToken, "Monze")
+            .User(OwnerId, "owner", "Clan Owner");
+        for (var i = 0; i < clans; i++)
+        {
+            world.Clan(firstClan + i, $"Large Clan {i:000}", OwnerId)
+                .TextChannel(firstChannel + i, "general");
+        }
+
+        await using var first = await E2EActions.StartAsync(
+            "wf_120_kicked",
+            world,
+            simulatorOptions: new MezonSimulatorOptions { SupportsClanPagination = true });
+        Assert.Equal(clans, Assert.Single(first.OwnSessions).JoinedClans.Count);
+        await first.StopHostAsync();
+
+        Assert.True(first.Simulator.World.RemoveMember(kicked, BotId));
+        await using var second = await E2EActions.StartAsync("wf_120_kicked_2", database: first.Database, simulator: first.Simulator, dataDirectory: first.DataDirectory);
+        await E2EActions.WaitUntilAsync(
+            second,
+            async () => await second.ScalarAsync<string>("SELECT inactive_reason FROM clan_registry WHERE clan_id = @clan;", ("clan", kicked)) == "not returned by complete discovery",
+            "the clan that removed Monze to be marked inactive");
+        Assert.Equal(clans - 1, await second.ScalarAsync<long>("SELECT count(*) FROM clan_registry WHERE inactive_reason IS NULL;"));
+    }
+
+    /// <summary>
+    /// Every reconnect cleared the welcome channels discovery had read, and
+    /// the fallback only finds a clan on the first page of 100, so after a
+    /// reconnect a clan further on welcomed newcomers in its first text
+    /// channel instead of its welcome channel.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-WEL-003")]
+    public async Task After_a_reconnect_a_clan_past_the_first_100_welcomes_in_its_welcome_channel()
+    {
+        const int clans = 120;
+        const int index = 110;
+        const long firstClan = 1_840_000_000_520_000_000L;
+        const long firstChannel = 1_840_000_000_620_000_000L;
+        const long welcomeChannel = 1_840_000_000_630_000_000L;
+        var world = new SimWorld()
+            .WithBot(BotId, "monze-area", E2ECanaries.MezonToken, "Monze")
+            .User(OwnerId, "owner", "Clan Owner")
+            .User(JoinerId, "joiner", "New Joiner");
+        for (var i = 0; i < clans; i++)
+        {
+            var clan = world.Clan(firstClan + i, $"Large Clan {i:000}", OwnerId)
+                .TextChannel(firstChannel + i, "general");
+            if (i == index)
+            {
+                clan.TextChannel(welcomeChannel, "welcome").WelcomeChannel(welcomeChannel);
+            }
+        }
+
+        await using var host = await E2EActions.StartAsync(
+            "wf_120_welcome",
+            world,
+            simulatorOptions: new MezonSimulatorOptions { SupportsClanPagination = true });
+        var on = await E2EActions.CommandAsync(host, firstChannel + index, OwnerId, "*welcome on", clanId: firstClan + index);
+        Assert.Contains(MonzeMessages.WelcomeEnabled, E2EContent.Visible(E2EActions.NewMessageAfter(host, on, firstChannel + index)));
+
+        var reconnect = await E2EOracles.MarkAsync(host);
+        Assert.Equal(1, await host.Simulator.Inbound.CloseSocketAsync());
+        await host.Recorder.WaitForCountAsync(static action => action.Kind == SimActionKind.ClanJoin, clans, E2EOracles.Timeout, reconnect.Sequence);
+
+        var join = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(firstClan + index, JoinerId);
+        var welcome = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.SendMessage, E2EOracles.Timeout, join.Sequence);
+        Assert.Equal(welcomeChannel, welcome.ChannelId);
+    }
 }

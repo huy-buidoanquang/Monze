@@ -7,10 +7,11 @@ using Xunit;
 namespace Monze.Tests.Property.Domain;
 
 /// <summary>
-/// G11: ClanDiscovery around the assumed list cap of 100. Every listed clan
-/// gets exactly one disposition and an unknown one is inserted, capped list
-/// or not (DEF-06); a capped list never marks a known clan missing; pending
-/// joins keep the input order.
+/// G11: ClanDiscovery around lists of 100 clans. Every listed clan gets
+/// exactly one disposition and an unknown one is inserted, capped list or not
+/// (DEF-06); only a discovery cut short (or an empty one with known clans)
+/// is incomplete, whatever its size; a capped list never marks a known clan
+/// missing; pending joins keep the input order.
 /// </summary>
 public sealed class G11ClanDiscoveryProperties
 {
@@ -38,7 +39,8 @@ public sealed class G11ClanDiscoveryProperties
         from knownIds in Gen.Long[1, 300].ArrayUnique[knownCount, knownCount]
         from owners in Gen.Long[1, 3].Array[listedCount + knownCount, listedCount + knownCount]
         from joinedMask in Gen.Bool.Array[knownCount, knownCount]
-        select new DiscoveryCase(listedSize, knownSize,
+        from capped in Gen.Bool
+        select new DiscoveryCase(listedSize, knownSize, capped,
             knownIds.Select((id, i) => new KnownClan(id, owners[listedCount + i])).ToArray(),
             listedIds.Select((id, i) => new ClanScanItem(id, owners[i])).ToArray(),
             joinedMask);
@@ -54,14 +56,9 @@ public sealed class G11ClanDiscoveryProperties
             static item =>
             {
                 var tags = new Dictionary<string, string> { ["listed"] = item.ListedSize, ["known"] = item.KnownSize };
-                var input = $"listed={item.Listed.Length} known={item.Known.Length}";
-                var capped = ClanDiscovery.ListLooksCapped(item.Listed.Length);
-                if (capped != (item.Listed.Length >= ClanDiscovery.AssumedClanCap))
-                {
-                    return PropertyResult.Fail(input, tags, "capped flag");
-                }
-
-                if (ClanDiscovery.ListLooksIncomplete(item.Listed.Length, item.Known.Length) != (capped || (item.Known.Length > 0 && item.Listed.Length == 0)))
+                var input = $"listed={item.Listed.Length} known={item.Known.Length} capped={item.Capped}";
+                var capped = item.Capped;
+                if (ClanDiscovery.ListLooksIncomplete(capped, item.Listed.Length, item.Known.Length) != (capped || (item.Known.Length > 0 && item.Listed.Length == 0)))
                 {
                     return PropertyResult.Fail(input, tags, "incomplete flag");
                 }
@@ -103,5 +100,5 @@ public sealed class G11ClanDiscoveryProperties
             declare: static ledger => ledger.Dimension("listed", ListedSizes).Dimension("known", KnownSizes));
     }
 
-    public sealed record DiscoveryCase(string ListedSize, string KnownSize, KnownClan[] Known, ClanScanItem[] Listed, bool[] Joined);
+    public sealed record DiscoveryCase(string ListedSize, string KnownSize, bool Capped, KnownClan[] Known, ClanScanItem[] Listed, bool[] Joined);
 }

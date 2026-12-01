@@ -160,7 +160,7 @@ public sealed partial class MonzeBot
                 ClanDiscovery.AssumedClanCap);
         }
 
-        var incomplete = ClanDiscovery.ListLooksIncomplete(listed.Count, known.Count);
+        var incomplete = ClanDiscovery.ListLooksIncomplete(discoveryCapped, listed.Count, known.Count);
         await _clans.MarkDiscoveryIncompleteAsync(incomplete, cancellationToken);
         foreach (var (item, disposition) in ClanDiscovery.Merge(known, listed))
         {
@@ -189,7 +189,6 @@ public sealed partial class MonzeBot
         _voiceChannelsByClan.Clear();
         _voiceClanByChannel.Clear();
         _voiceSnapshots.InvalidateAll();
-        _welcomeChannelIds.Clear();
         if (_knownClans.Count == 0)
         {
             return;

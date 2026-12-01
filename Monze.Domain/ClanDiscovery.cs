@@ -4,14 +4,11 @@ public static class ClanDiscovery
 {
     public const int AssumedClanCap = 100;
 
-    public static bool ListLooksCapped(int returnedCount, int cap = AssumedClanCap) => returnedCount >= cap;
-
     public static bool ListLooksIncomplete(
+        bool capped,
         int returnedCount,
-        int knownCount,
-        int cap = AssumedClanCap)
-        => ListLooksCapped(returnedCount, cap)
-            || (knownCount > 0 && returnedCount == 0);
+        int knownCount)
+        => capped || (knownCount > 0 && returnedCount == 0);
 
     public static IReadOnlyList<(ClanScanItem Item, ClanScanDisposition Disposition)> Merge(
         IReadOnlyList<KnownClan> known,
