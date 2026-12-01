@@ -49,8 +49,8 @@ public sealed class AgentSseWorkflowTests
     /// src/Mezon.Net.Sdk/Agent/AgentSseManager.cs ReadOnceAsync) and never
     /// sends Last-Event-ID, so a half-open stream (the server keeps sending
     /// keepalives every second, none arrive) used to lose every Agent event
-    /// until a restart. Monze's pipeline ends a stream that has sent
-    /// keepalives and then stays silent for three keepalive gaps (at least
+    /// until a restart. The SDK 2.1.0 manager Monze runs ends a stream that
+    /// has sent keepalives and then stays silent for three keepalive gaps (at least
     /// Mezon:AgentSse:IdleTimeoutSeconds, 2 here): within 10 s a new stream
     /// is opened with Last-Event-ID and the missed room_ended is replayed and
     /// processed. A stream that goes silent before its second keepalive is

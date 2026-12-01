@@ -95,25 +95,26 @@ on 2026-11-29.
 ## 4. Agent SSE: no idle detection, no Last-Event-ID (DEF-08, Mezon.Net)
 
 - **Status:** implemented in `Mezon.Net 2.1.0` (`AgentSseManager` now supports
-  keepalive-derived `IdleTimeout` and `Last-Event-ID` on reconnect). Monze still
-  retains `Infrastructure/Agent/AgentEventStream.cs` because Monze also persists
-  the cursor across process restarts; migrating back to `ConnectAgentSseAsync` is
-  optional once `2.1.0` is verified against the live Agent server.
+  keepalive-derived `IdleTimeout` and `Last-Event-ID` on reconnect). Monze uses
+  that `AgentSseManager` overload in `Infrastructure/Agent/AgentEventStream.cs`
+  and keeps only its own cursor file, so the first connect after a restart
+  resumes too.
 - **Source (historical `1.6.2`):** `src/Mezon.Net.Sdk/Agent/AgentSseManager.cs`.
   - `ReadOnceAsync` read on an `HttpClient` with `Timeout.InfiniteTimeSpan`
     and no idle timeout.
   - The request never carried `Last-Event-ID`.
   - `MezonClient.ConnectAgentSseAsync` gave no way to supply an HttpClient.
 - **Impact:** a half-open stream loses every Agent event until a restart.
-- **Monze behaviour:** Monze runs its own `AgentSseManager` on its own
-  `HttpClient` (`Infrastructure/Agent/AgentEventStream.cs`).
+- **Monze behaviour:** Monze runs the SDK `AgentSseManager` with
+  `Mezon:AgentSse:IdleTimeoutSeconds` and its saved cursor
+  (`Infrastructure/Agent/AgentEventStream.cs`).
   - After two keepalives, a stream silent for three keepalive gaps (at least
     `Mezon:AgentSse:IdleTimeoutSeconds`, default 45) is ended.
   - Reconnects send the id of the last dispatched event. The id is also
     saved next to the message store once every event handed over was
     processed, so the first connect after a restart resumes after it.
   - A server that sends no keepalives is never timed out.
-  - Regression: `AgentSseWorkflowTests` `A_half_open_stream_is_replaced_and_resumed_after_the_last_event`, `An_event_published_while_the_bot_is_down_is_replayed_after_a_restart`, `AgentSseResumeTests`.
+  - Regression: `AgentSseWorkflowTests` `A_half_open_stream_is_replaced_and_resumed_after_the_last_event`, `An_event_published_while_the_bot_is_down_is_replayed_after_a_restart`.
 - **Still unverified on the live Agent server:**
   - its keepalive interval;
   - whether it writes `id:` fields and resumes after `Last-Event-ID`.

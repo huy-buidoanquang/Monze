@@ -257,8 +257,6 @@ public sealed partial class MonzeBot : BackgroundService
                     botId,
                     token,
                     TimeSpan.FromSeconds(Math.Clamp(_configuration.GetValue("Mezon:AgentSse:IdleTimeoutSeconds", 45), 1, 3600)),
-                    _time,
-                    _logger,
                     RouteAgentEventAsync,
                     Path.ChangeExtension(path, ".agent-cursor"));
                 _agentEvents = agentEvents;
