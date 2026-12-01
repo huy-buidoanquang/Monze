@@ -69,6 +69,27 @@ public sealed class WelcomeAreaTests
     }
 
     [DbFact]
+    [Req("REQ-WEL-001")]
+    public async Task A_long_welcome_is_sent_under_the_frame_limit()
+    {
+        await using var host = await E2EActions.StartAsync("welcome_long");
+        var longText = "Chào {user}! " + string.Concat(Enumerable.Repeat("Chúc bạn có những ngày làm việc vui vẻ cùng cả nhóm. ", 60));
+        var mark = await E2EOracles.MarkAsync(host);
+        var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome on");
+        var text = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome message " + longText);
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((on, ResponseKind.Ephemeral), (text, ResponseKind.Ephemeral)));
+        Assert.Contains(MonzeMessages.WelcomeMessageSaved, Answer(host, text));
+
+        var join = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        var welcome = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.SendMessage, E2EOracles.Timeout, join.Sequence);
+        var bytes = System.Text.Encoding.UTF8.GetByteCount(welcome.ContentJson ?? string.Empty);
+        Assert.True(bytes <= MessageFrameBudget.ContentBytes, $"the welcome has {bytes} bytes");
+        Assert.Contains("Chúc bạn có những ngày làm việc vui vẻ", E2EContent.Visible(welcome));
+        await E2EOracles.AssertAsync(host, join, new ScenarioExpectation { OtherOutputs = 1 });
+    }
+
+    [DbFact]
     [Req("REQ-WEL-002")]
     [Covers("btn:monze_welcome_images", "btn:monze_welcome_preview", "btn:monze_welcome_save", "btn:monze_welcome_cancel", "msg:WelcomeEmbedSaved", "msg:WelcomeDraftInvalid", "msg:WelcomeConfigurationChanged", "msg:WelcomeSetupCancelled", "msg:TitleWelcomeSetup")]
     public async Task Welcome_form_previews_and_saves_once_on_the_version_it_was_opened_on()

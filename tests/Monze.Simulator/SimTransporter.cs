@@ -19,6 +19,9 @@ namespace Monze.Simulator;
 /// </summary>
 public sealed partial class SimTransporter : IMezonNetworkTransporter
 {
+    /// <summary>mezon-proto-server MAX_BUF_SIZE: a larger client frame closes the socket (src/transport.c).</summary>
+    public const int MaxClientFrameBytes = 4096;
+
     private readonly MezonSimulator _simulator;
     private readonly object _gate = new();
     private Connection? _connection;
@@ -190,6 +193,16 @@ public sealed partial class SimTransporter : IMezonNetworkTransporter
         if (connection is not { Open: true })
         {
             return ValueTask.FromException(new InvalidOperationException("Cannot send on the simulated socket: it is not connected."));
+        }
+
+        if (data.Length > MaxClientFrameBytes)
+        {
+            _simulator.Recorder.RecordViolation(
+                SessionId,
+                type.ToString(),
+                $"Frame of {data.Length} bytes is over mezon-proto-server's {MaxClientFrameBytes}-byte limit; the server closes the socket (1009).");
+            _ = CloseFromServerAsync("1009 frame too large");
+            return ValueTask.FromException(new InvalidOperationException("The simulated server closed the socket: the frame is too large."));
         }
 
         var payload = data.ToArray();

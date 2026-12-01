@@ -153,6 +153,27 @@ public sealed class AiWorkflowTests
         Assert.Contains("Tóm tắt:", E2EContent.Visible(LastEdit(host, summary)));
     }
 
+    [DbFact]
+    [Req("REQ-AI-001")]
+    public async Task A_long_answer_to_a_long_request_is_split_under_the_frame_limit()
+    {
+        var answer = string.Join(" ", Enumerable.Range(1, 75).Select(static i => $"Đoạn {i}: nhóm đã thống nhất kế hoạch triển khai."));
+        await using var http = await E2EActions.HttpAsync(_ => answer);
+        await using var host = await E2EActions.StartAsync("wf_ai_frame", http: http, agent: false);
+        var request = string.Concat(Enumerable.Repeat("Xin chào các bạn, hôm nay chúng ta họp về kế hoạch phát hành. ", 50));
+        var mark = await E2EOracles.MarkAsync(host);
+        var ask = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*ai translate " + request);
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((ask, ResponseKind.EditedReplyContinued)));
+
+        var parts = new List<SimAction> { LastEdit(host, ask) };
+        parts.AddRange(host.Recorder.Since(ask.Sequence).Where(static action => action.Kind == SimActionKind.SendMessage).Skip(1));
+        Assert.True(parts.Count >= 2, $"{parts.Count} part(s)");
+        Assert.All(parts, static part => Assert.True(
+            System.Text.Encoding.UTF8.GetByteCount(part.ContentJson ?? string.Empty) <= Monze.Ui.MessageFrameBudget.ContentBytes,
+            $"part #{part.Sequence} has {System.Text.Encoding.UTF8.GetByteCount(part.ContentJson ?? string.Empty)} bytes"));
+        Assert.Equal(answer, string.Join(" ", parts.Select(static part => E2EContent.Parse(part).Embeds![0].Fields![0].Value)));
+    }
+
     /// <summary>The final state of the command's loading card.</summary>
     private static SimAction LastEdit(MonzeE2EHost host, SimPush command)
     {

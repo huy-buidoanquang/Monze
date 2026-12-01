@@ -10,8 +10,13 @@ public static partial class MonzeMessageBuilder
     public static MessageContent SetupDashboard(
         SetupDashboardSummary dashboard,
         MonzeCommandOptions options)
+        => LargestFitting(Math.Min(20, dashboard.Delegates.Count), count => SetupDashboard(dashboard, options, count));
+
+    private static MessageContent SetupDashboard(
+        SetupDashboardSummary dashboard,
+        MonzeCommandOptions options,
+        int count)
     {
-        var count = Math.Min(20, dashboard.Delegates.Count);
         var fields = new List<MessageEmbedField>(count + 2)
         {
             new(

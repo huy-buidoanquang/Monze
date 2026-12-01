@@ -353,9 +353,11 @@ public sealed partial class MonzeBot
                 ? MonzeMessageBuilder.MeetingSummary(item.Body, item.ReplyToMessageId)
                 : MonzeMessageBuilder.Card(item.Kind, item.Body, MonzeTone.Info)
             : Mezon.Net.Client.MessageContent.Parse(item.ContentJson);
-        return item.ReplyToMessageId is long replyToMessageId
-            ? MessageContentReply.Apply(content, replyToMessageId)
-            : content;
+        return MessageFrameBudget.Fit(
+            item.ReplyToMessageId is long replyToMessageId
+                ? MessageContentReply.Apply(content, replyToMessageId)
+                : content,
+            MessageFrameBudget.ContentBytes - MeetingReplyReference.Bytes(item));
     }
 
     /// <summary>

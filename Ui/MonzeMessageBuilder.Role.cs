@@ -11,8 +11,13 @@ public static partial class MonzeMessageBuilder
     public static MessageContent RoleDashboard(
         RoleDashboardSummary dashboard,
         MonzeCommandOptions options)
+        => LargestFitting(Math.Min(20, dashboard.Rules.Count), ruleCount => RoleDashboard(dashboard, options, ruleCount));
+
+    private static MessageContent RoleDashboard(
+        RoleDashboardSummary dashboard,
+        MonzeCommandOptions options,
+        int ruleCount)
     {
-        var ruleCount = Math.Min(20, dashboard.Rules.Count);
         var fields = new List<MessageEmbedField>(ruleCount + 2)
         {
             new(

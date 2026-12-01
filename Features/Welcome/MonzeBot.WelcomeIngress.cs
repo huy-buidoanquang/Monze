@@ -213,9 +213,15 @@ public sealed partial class MonzeBot
                         targets.Users,
                         targets.Roles,
                         targets.Channels);
-                    var ack = await channel.SendAsync(
+                    var content = MessageFrameBudget.Fit(
                         rendered.Content,
-                        mentions: rendered.Mentions);
+                        MessageFrameBudget.ContentBytes - MessageFrameBudget.MentionBytes(rendered.Mentions),
+                        out var textLength);
+                    var ack = await channel.SendAsync(
+                        content,
+                        mentions: textLength is int length
+                            ? rendered.Mentions.Where(mention => mention.E is not int end || end <= length).ToList()
+                            : rendered.Mentions);
                     if (TryReadMessageId(ack) <= 0)
                     {
                         // SDK 1.6.2 answers a send the platform rejected with an

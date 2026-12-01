@@ -22,6 +22,9 @@ internal enum ResponseKind
     /// <summary>One public reply that is then edited in place (AI loading card, then the result).</summary>
     EditedReply,
 
+    /// <summary>An edited reply holding the first part of a long result, then more replies with the rest.</summary>
+    EditedReplyContinued,
+
     /// <summary>A click: exactly one update of the clicked ephemeral, sent to the actor.</summary>
     Update,
 

@@ -89,6 +89,45 @@ public sealed class MeetingAgentWorkflowTests
     }
 
     [DbFact]
+    [Req("REQ-MTG-004", "REQ-OUT-001")]
+    public async Task A_long_summary_and_its_action_items_are_posted_under_the_frame_limit()
+    {
+        await using var http = await E2EActions.HttpAsync();
+        await using var host = await E2EActions.StartAsync("wf_meeting_long_summary", http: http);
+        await http.WaitForSseAsync(1, E2EOracles.Timeout);
+        var invitation = await MeetingNowAsync(host);
+
+        var cycle = await E2EOracles.MarkAsync(host);
+        await host.Inbound.VoiceJoinAsync(ClanId, VoiceId, MemberId);
+        const string room = "sim-room-long-summary";
+        Assert.Equal(1, await http.PublishAgentEventAsync("room_started", room, VoiceId, ClanId));
+        await WaitForStatusAsync(host, room, "live");
+        await http.PublishAgentEventAsync("room_ended", room, VoiceId, ClanId);
+        await WaitForStatusAsync(host, room, "summary_pending");
+        var member = MemberId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        http.SetSummary(room, SimHttpHost.SummaryJson(
+            room,
+            string.Join(" ", Enumerable.Range(1, 80).Select(static i => $"Ý {i}: nhóm thống nhất kế hoạch phát hành.")),
+            new Dictionary<string, string[]>
+            {
+                [member] = Enumerable.Range(1, 20).Select(static i => $"Việc {i}: viết ghi chú phát hành và kiểm thử trên môi trường dev").ToArray()
+            },
+            [(member, 120)]));
+        await http.PublishAgentEventAsync("room_summary_done", room, VoiceId, ClanId);
+        var pair = await SummaryPairAsync(host, room, cycle.Sequence, invitation.MessageId);
+        Assert.Contains("Ý 1: nhóm thống nhất kế hoạch phát hành.", E2EContent.Visible(pair.Summary));
+        Assert.Contains("Việc 1: viết ghi chú phát hành", E2EContent.Visible(pair.Actions));
+        foreach (var message in new[] { pair.Summary, pair.Actions })
+        {
+            var bytes = System.Text.Encoding.UTF8.GetByteCount(message.ContentJson ?? string.Empty);
+            Assert.True(bytes <= Monze.Ui.MessageFrameBudget.ContentBytes, $"#{message.Sequence} has {bytes} bytes");
+        }
+
+        await host.Inbound.VoiceLeaveAsync(ClanId, VoiceId, MemberId);
+        await E2EOracles.AssertAsync(host, cycle, new ScenarioExpectation { OtherOutputs = 4 });
+    }
+
+    [DbFact]
     [Req("REQ-MTG-004", "REQ-MTG-006")]
     [Covers("msg:SummaryFailed")]
     public async Task Eight_failed_transcript_retries_end_in_summary_failed_with_one_notice()

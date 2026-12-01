@@ -15,9 +15,9 @@ namespace Monze.Tests.Property.Ui;
 /// G21: MonzeMessageBuilder. Card picks its layout in a fixed priority (help
 /// topic, welcome settings, welcome preview, schedules, welcome help, help
 /// buttons, plain); every card has one embed, at most 25 fields, rows of at
-/// most 5 components and unique component ids; the schedule list shows at
-/// most 20 schedules with one cancel button each; summary actions keep at
-/// most 25 fields.
+/// most 5 components and unique component ids; the schedule list, role
+/// dashboard and setup dashboard show at most 20 entries, as many as fit the
+/// frame budget, with one button each; summary actions keep at most 25 fields.
 /// G31: MessageContentReply sets the reply target without changing anything else.
 /// </summary>
 public sealed class G21G31MessageBuilderProperties
@@ -120,14 +120,23 @@ public sealed class G21G31MessageBuilderProperties
                     "welcome-settings" => ids.Contains(MonzeButtonId.WelcomeSave),
                     "welcome-preview" => ids.Contains(MonzeButtonId.WelcomeSettings) && !ids.Contains(MonzeButtonId.WelcomeStatus),
                     "schedules" => ids.Contains(MeetingButtonId.StartNow)
-                        && ids.Count(static id => id.StartsWith(MeetingButtonId.CancelPrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.MeetingSchedules!.Count)
-                        && fieldCount == Math.Max(1, Math.Min(20, outcome.MeetingSchedules.Count)),
+                        && FitsList(
+                            content,
+                            outcome.MeetingSchedules!.Count == 0 ? fieldCount - 1 : fieldCount,
+                            ids.Count(static id => id.StartsWith(MeetingButtonId.CancelPrefix, StringComparison.Ordinal)),
+                            outcome.MeetingSchedules.Count),
                     "role-dashboard" => ids.Contains(MonzeButtonId.RoleToggle)
-                        && ids.Count(static id => id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.RoleDashboard!.Rules.Count)
-                        && fieldCount == (outcome.RoleDashboard.Rules.Count == 0 ? 2 : 1 + Math.Min(20, outcome.RoleDashboard.Rules.Count)),
+                        && FitsList(
+                            content,
+                            outcome.RoleDashboard!.Rules.Count == 0 ? fieldCount - 2 : fieldCount - 1,
+                            ids.Count(static id => id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)),
+                            outcome.RoleDashboard.Rules.Count),
                     "setup-dashboard" => ids.Contains(MonzeButtonId.SetupRefresh)
-                        && ids.Count(static id => id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)) == Math.Min(20, outcome.SetupDashboard!.Delegates.Count)
-                        && fieldCount == 1 + Math.Min(20, outcome.SetupDashboard.Delegates.Count),
+                        && FitsList(
+                            content,
+                            fieldCount - 1,
+                            ids.Count(static id => id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)),
+                            outcome.SetupDashboard!.Delegates.Count),
                     "welcome-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.WelcomeSettings) && !ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
                     "role-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.RoleRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
                     "setup-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.SetupRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
@@ -202,6 +211,15 @@ public sealed class G21G31MessageBuilderProperties
             },
             iterations: 5_000,
             declare: static ledger => ledger.Dimension("reply", "none", "same", "new"));
+    }
+
+    private static bool FitsList(MessageContent content, int shown, int buttons, int entries)
+    {
+        var bytes = MessageFrameBudget.WireBytes(content);
+        return buttons == shown
+            && shown == (entries == 0 ? 0 : Math.Clamp(shown, 1, Math.Min(20, entries)))
+            && bytes <= MessageFrameBudget.ContentBytes
+            && (shown == Math.Min(20, entries) || bytes > MessageFrameBudget.ContentBytes - 600);
     }
 
     private static MeetingScheduleSummary[] Schedules(int count)
