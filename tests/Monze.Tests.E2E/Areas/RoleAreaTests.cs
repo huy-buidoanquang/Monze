@@ -175,6 +175,37 @@ public sealed class RoleAreaTests
     }
 
     /// <summary>
+    /// The role listing that checks a role before granting it sat outside the
+    /// gateway's error handling, so a failed listing ended the whole scan
+    /// instead of failing one grant. It now fails only that grant, which the
+    /// next scan retries.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-ROLE-002")]
+    public async Task A_failed_role_listing_fails_one_grant_and_the_next_scan_retries()
+    {
+        await using var host = await E2EActions.StartAsync("role_list_fail");
+        await SeedRosterMemberAsync(host, MemberId, isBot: false, DateTimeOffset.UtcNow.AddDays(-40));
+        var mark = await E2EOracles.MarkAsync(host);
+        var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
+        host.Simulator.Faults.Fail(SimOperations.ListRoles, MezonStatusCode.Internal, detail: "roles unavailable");
+        var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
+
+        var granted = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, mark.Sequence);
+        await ScanQuietAsync(host);
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
+        {
+            Inputs = ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)).Inputs,
+            AllowedWarnings = ["Role assignment API failed"]
+        });
+        Assert.Equal(0, granted.ResponseCode);
+        Assert.Equal(new[] { MemberId }, granted.AddedUserIds);
+        Assert.Contains(host.Logs.Entries, static entry => entry.Message.StartsWith("Role assignment API failed", StringComparison.Ordinal) && entry.Exception is not null);
+        Assert.DoesNotContain(host.Logs.Entries, static entry => entry.Message.StartsWith("Automatic role rule scan failed", StringComparison.Ordinal));
+        Assert.Equal(new[] { MemberId }, await GrantsAsync(host, VeteranRoleId));
+    }
+
+    /// <summary>
     /// Regression for CAND-23: the periodic scan reads the local roster
     /// populated by ClanUserAdded (carrying is_bot), so neither Monze itself
     /// nor any other observed bot is ever granted a role, and a removed member

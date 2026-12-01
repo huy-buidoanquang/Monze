@@ -307,6 +307,35 @@ public sealed class MonzeAppCommandTests
         Assert.Contains(dependencies.RoleAssignments, item => item.UserId == 3 && item.RoleId == 80);
     }
 
+    /// <summary>
+    /// A clan whose role update throws used to end the whole scan, so the
+    /// clans after it never got their roles. Each clan now runs on its own and
+    /// the failures are reported once the scan is done.
+    /// </summary>
+    [Fact]
+    [Req("REQ-ROLE-002")]
+    public async Task A_clan_that_fails_does_not_stop_the_role_scan_of_the_others()
+    {
+        const long BrokenClanId = ClanId + 1;
+        var dependencies = new MonzeAppTestDependencies
+        {
+            RoleAutomationEnabled = true,
+            FailingRoleClanId = BrokenClanId,
+            RoleRules =
+            [
+                new AutoRoleRule(BrokenClanId, 80, RoleRuleKind.Tenure, "30", 1),
+                new AutoRoleRule(ClanId, 80, RoleRuleKind.Tenure, "30", 1)
+            ],
+            Members = [new MemberRoleSnapshot(3, false, DateTimeOffset.UtcNow.AddDays(-60), new HashSet<long>())]
+        };
+        var app = dependencies.CreateApp(withRoleGateway: true);
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => app.ApplyAutomaticRoleRulesAsync(CancellationToken.None));
+
+        Assert.IsType<InvalidOperationException>(Assert.Single(failure.InnerExceptions));
+        Assert.Equal((ClanId, 80L, 3L), Assert.Single(dependencies.RecordedRoleGrants));
+    }
+
     [Fact]
     public async Task Automatic_roles_do_not_record_a_failed_platform_assignment()
     {

@@ -64,6 +64,8 @@ internal sealed class MonzeAppTestDependencies :
     public RoleResolutionResult RoleResolution { get; set; } = new(false, 0, string.Empty);
     public IReadOnlyDictionary<long, string> RoleLabels { get; set; } = new Dictionary<long, string>();
     public RoleAssignmentResult RoleAssignment { get; set; } = new(true, 0);
+
+    public long FailingRoleClanId { get; set; }
     public List<(long ClanId, long RoleId, long UserId)> RoleAssignments { get; } = [];
 
     public MonzeApp CreateApp(
@@ -517,6 +519,11 @@ internal sealed class MonzeAppTestDependencies :
         long userId,
         CancellationToken cancellationToken)
     {
+        if (clanId == FailingRoleClanId)
+        {
+            throw new InvalidOperationException("The clan's roles could not be listed.");
+        }
+
         RoleAssignments.Add((clanId, roleId, userId));
         return Task.FromResult(RoleAssignment with { RoleId = roleId });
     }

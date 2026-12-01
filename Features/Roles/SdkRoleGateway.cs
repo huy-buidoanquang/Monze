@@ -185,32 +185,32 @@ public sealed class SdkRoleGateway : IMezonRoleGateway
             return new RoleAssignmentResult(false, 0);
         }
 
-        var roles = await clan.ListRolesAsync(
-            limit: 100,
-            options: new RequestOptions { SocketSendTimeout = 15_000 });
-        var activeInClan = false;
-        for (var i = 0; i < roles.Roles.Roles.Count; i++)
-        {
-            var role = roles.Roles.Roles[i];
-            if (role.Id == roleId)
-            {
-                activeInClan = role.ClanId == clanId && role.Active != 0;
-                break;
-            }
-        }
-
-        if (!activeInClan)
-        {
-            _logger.LogWarning(
-                "Role assignment skipped because role is not active in clan. ClanId={ClanId} RoleId={RoleId} UserId={UserId}.",
-                clanId,
-                roleId,
-                userId);
-            return new RoleAssignmentResult(false, 0);
-        }
-
         try
         {
+            var roles = await clan.ListRolesAsync(
+                limit: 100,
+                options: new RequestOptions { SocketSendTimeout = 15_000 });
+            var activeInClan = false;
+            for (var i = 0; i < roles.Roles.Roles.Count; i++)
+            {
+                var role = roles.Roles.Roles[i];
+                if (role.Id == roleId)
+                {
+                    activeInClan = role.ClanId == clanId && role.Active != 0;
+                    break;
+                }
+            }
+
+            if (!activeInClan)
+            {
+                _logger.LogWarning(
+                    "Role assignment skipped because role is not active in clan. ClanId={ClanId} RoleId={RoleId} UserId={UserId}.",
+                    clanId,
+                    roleId,
+                    userId);
+                return new RoleAssignmentResult(false, 0);
+            }
+
             await clan.UpdateRoleAsync(new UpdateRoleParams(
                 roleId: roleId,
                 addUserIds: new long?[] { userId },
