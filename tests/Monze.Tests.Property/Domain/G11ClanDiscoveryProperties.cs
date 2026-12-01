@@ -10,8 +10,7 @@ namespace Monze.Tests.Property.Domain;
 /// G11: ClanDiscovery around lists of 100 clans. Every listed clan gets
 /// exactly one disposition and an unknown one is inserted, capped list or not
 /// (DEF-06); only a discovery cut short (or an empty one with known clans)
-/// is incomplete, whatever its size; a capped list never marks a known clan
-/// missing; pending joins keep the input order.
+/// is incomplete, whatever its size; pending joins keep the input order.
 /// </summary>
 public sealed class G11ClanDiscoveryProperties
 {
@@ -79,15 +78,6 @@ public sealed class G11ClanDiscoveryProperties
                     if (!ReferenceEquals(listed, item.Listed[i]) || disposition != expected)
                     {
                         return PropertyResult.Fail(input, tags, $"clan #{i}: expected {expected}, got {disposition}");
-                    }
-                }
-
-                var listedIds = item.Listed.Select(static clan => clan.ClanId).ToHashSet();
-                foreach (var clan in item.Known)
-                {
-                    if (ClanDiscovery.IsKnownMissing(clan, listedIds, capped) != (!capped && !listedIds.Contains(clan.ClanId)))
-                    {
-                        return PropertyResult.Fail(input, tags, "known-missing");
                     }
                 }
 

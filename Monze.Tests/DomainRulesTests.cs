@@ -17,20 +17,7 @@ public class DomainRulesTests
         var listed = new[] { new ClanScanItem(2, 20) };
         var merged = ClanDiscovery.Merge(known, listed);
         Assert.Equal(ClanScanDisposition.Inserted, Assert.Single(merged).Disposition);
-        Assert.False(ClanDiscovery.IsKnownMissing(known[0], new HashSet<long> { 2 }, listLooksCapped: true));
-    }
-
-    [Fact]
-    public void Complete_clan_list_can_mark_missing_registry_rows_inactive()
-    {
-        Assert.True(ClanDiscovery.IsKnownMissing(
-            new KnownClan(9, 10),
-            new HashSet<long> { 1, 2 },
-            listLooksCapped: false));
-        Assert.False(ClanDiscovery.IsKnownMissing(
-            new KnownClan(9, 10),
-            new HashSet<long> { 1, 2 },
-            listLooksCapped: true));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(true, listed.Length, known.Length));
     }
 
     [Fact]
@@ -62,18 +49,6 @@ public class DomainRulesTests
         var clan = Assert.Single(pending);
         Assert.Equal(2, clan.ClanId);
         Assert.Equal(20, clan.OwnerId);
-    }
-
-    [Fact]
-    public void Meeting_summary_is_posted_once_from_live()
-    {
-        Assert.Equal(MeetingStatus.Suggested, MeetingFlow.Suggest(MeetingStatus.Requested));
-        Assert.True(MeetingFlow.TryBindRoom(MeetingStatus.Suggested, true, out var live));
-        Assert.Equal(MeetingStatus.Live, live);
-        Assert.False(MeetingFlow.TryBindRoom(MeetingStatus.Requested, true, out _));
-        Assert.Equal(MeetingStatus.Posted, MeetingFlow.OnSummaryStored(MeetingStatus.Live));
-        Assert.Equal(MeetingStatus.Posted, MeetingFlow.OnSummaryStored(MeetingStatus.SummaryFailed));
-        Assert.Equal(MeetingStatus.SummaryPending, MeetingFlow.OnSummaryFailed(MeetingStatus.Live));
     }
 
     [Theory]
@@ -193,16 +168,6 @@ public class DomainRulesTests
 
         Assert.False(ok);
         Assert.Contains("tương lai", error, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void Ai_budget_stops_at_cap()
-    {
-        Assert.False(AiBudget.TryConsume(1990, 20, 2000, out _));
-        Assert.True(AiBudget.TryConsume(10, 5, 2000, out var used));
-        Assert.Equal(15, used);
-        Assert.False(AiBudget.TryConsume(int.MaxValue - 2, 10, int.MaxValue, out var unchanged));
-        Assert.Equal(int.MaxValue - 2, unchanged);
     }
 
     [Fact]

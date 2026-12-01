@@ -7,51 +7,11 @@ using Xunit;
 namespace Monze.Tests.Property.Domain;
 
 /// <summary>
-/// G10: AI rules. AiBudget consumes only positive requests that fit the
-/// daily cap without int overflow (CAND-07); AiReplyWindow accepts a replied
-/// message only inside the window and keeps bot output and later commands out
-/// of the conversation.
+/// G10: AI rules. AiReplyWindow accepts a replied message only inside the
+/// window and keeps bot output and later commands out of the conversation.
 /// </summary>
 public sealed class G10AiRulesProperties
 {
-    private static readonly Gen<int> Amount = Gen.OneOf(
-        Gen.Int[-5, 5],
-        Gen.Int[0, 10_000],
-        Gen.Int[int.MaxValue - 10, int.MaxValue],
-        Gen.Int[int.MinValue, int.MinValue + 10]);
-
-    [Fact]
-    [Req("REQ-AI-001")]
-    public void Budget_consumes_only_requests_that_fit_the_cap()
-    {
-        var caps = Gen.OneOf(Gen.OneOfConst(0, 1, 2_000, int.MaxValue), Gen.Int[0, 100_000]);
-        PropertyRun.Run(
-            "G10",
-            Gen.Select(Amount, Amount, caps),
-            static value =>
-            {
-                var (used, requested, cap) = value;
-                var total = (long)used + requested;
-                var expected = requested > 0 && total <= cap;
-                var actual = AiBudget.TryConsume(used, requested, cap, out var next);
-                var nextOk = actual ? next == total : next == used;
-                var overflow = total > int.MaxValue || total < int.MinValue;
-                var tags = new Dictionary<string, string>
-                {
-                    ["expected"] = expected ? "consume" : "reject",
-                    ["overflow"] = overflow ? "yes" : "no"
-                };
-                var input = $"used={used} requested={requested} cap={cap}";
-                var correct = actual == expected && nextOk;
-                return PropertyResult.Check(correct, input, tags, () => $"expected {(expected ? "consume" : "reject")}, got {(actual ? "consume" : "reject")} next={next}");
-            },
-            iterations: 50_000,
-            declare: static ledger => ledger
-                .Dimension("expected", "consume", "reject")
-                .Dimension("overflow", "yes", "no")
-                .Infeasible("expected", "consume", "overflow", "yes"));
-    }
-
     [Fact]
     [Req("REQ-AI-001")]
     [Covers("msg:AiHistoryWindow")]

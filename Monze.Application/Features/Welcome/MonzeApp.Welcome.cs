@@ -159,33 +159,6 @@ public sealed partial class MonzeApp
         };
     }
 
-    public Task<CommandOutcome> GetWelcomeDraftPreviewAsync(
-        long clanId,
-        long channelId,
-        string token,
-        CancellationToken cancellationToken)
-    {
-        if (!_welcomeDrafts.TryGet(
-                token,
-                clanId,
-                channelId,
-                _time.GetUtcNow(),
-                out var ticket))
-        {
-            return Task.FromResult(Say(MonzeMessages.WelcomeDraftInvalid, tone: MonzeTone.Warn));
-        }
-
-        return Task.FromResult(new CommandOutcome
-        {
-            Title = MonzeMessages.WelcomePreview,
-            Text = MonzeMessages.WelcomeDraftReady(),
-            ShowWelcomePreview = true,
-            WelcomeDraft = ticket.Draft,
-            WelcomeDraftToken = ticket.Token,
-            WelcomeMessageText = ticket.Text
-        });
-    }
-
     public async Task<CommandOutcome> SaveWelcomeDraftAsync(
         long clanId,
         long channelId,

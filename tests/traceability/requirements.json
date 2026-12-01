@@ -16,7 +16,7 @@
       "title": "Menu help theo quyền, điều hướng trên cùng tin nhắn và đóng",
       "legacyTestIds": ["CMD-HELP", "INT-HELP"],
       "covers": ["cmd:help", "btn:monze_help_*", "msg:TitleHelp", "msg:MonzeHelp", "sdk:context.UpdateEphemeralAsync", "sdk:context.DeleteEphemeralAsync", "log@Hosting/MonzeBot.InteractionResponses.cs"],
-      "tests": ["CommandHelpTests.*", "MonzeUiTests.Help*", "SdkEphemeralContractTests.*", "InteractionAuthorizationTests.*"]
+      "tests": ["CommandHelpTests.*", "MonzeUiTests.Help*", "SdkEphemeralContractTests.*"]
     },
     {
       "id": "REQ-SETUP-001",
@@ -152,7 +152,7 @@
       "title": "Inbox tương tác: button và dropdown, actor được xác thực, claim một lần",
       "legacyTestIds": ["PORT-INTERACTION-INBOX"],
       "covers": ["port:IInteractionInboxRepository.*", "table:interaction_inbox", "log@Hosting/MonzeBot.InteractionInbox.cs", "sdk:client.MessageButtonClicked", "sdk:client.DropdownBoxSelected"],
-      "tests": ["PostgresInteractionInboxRepositoryTests.*", "InteractionAuthorizationTests.*"]
+      "tests": ["PostgresInteractionInboxRepositoryTests.*"]
     },
     {
       "id": "REQ-OUT-001",

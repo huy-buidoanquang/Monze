@@ -22,7 +22,7 @@ public static class ClanDiscovery
 
         // Every listed clan has the bot as a member, so it is registered even
         // when the list looks capped (DEF-06: mezon-api lists at most 100 clans);
-        // a capped list only stops IsKnownMissing from retiring unlisted ones.
+        // a capped list only stops unlisted clans from being retired.
         var results = new List<(ClanScanItem, ClanScanDisposition)>(listed.Count);
         foreach (var item in listed)
         {
@@ -39,12 +39,6 @@ public static class ClanDiscovery
 
         return results;
     }
-
-    public static bool IsKnownMissing(
-        KnownClan clan,
-        IReadOnlySet<long> listedClanIds,
-        bool listLooksCapped)
-        => !listLooksCapped && !listedClanIds.Contains(clan.ClanId);
 
     public static IReadOnlyList<KnownClan> PendingJoins(
         IReadOnlyList<KnownClan> clans,
