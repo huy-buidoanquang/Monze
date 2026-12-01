@@ -6,6 +6,13 @@ namespace Monze;
 
 internal static class MeetingReplyReference
 {
+    private const int SenderBytes = 128;
+
+    internal static int Bytes(DueOutbox item)
+        => Create(item, 0, null) is [var reference]
+            ? MessageFrameBudget.Bytes(reference.Content) + SenderBytes
+            : 0;
+
     internal static MessageRefParams[]? Create(
         DueOutbox item,
         long botId,

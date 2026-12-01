@@ -17,27 +17,21 @@ public class DomainRulesTests
         var listed = new[] { new ClanScanItem(2, 20) };
         var merged = ClanDiscovery.Merge(known, listed);
         Assert.Equal(ClanScanDisposition.Inserted, Assert.Single(merged).Disposition);
-        Assert.False(ClanDiscovery.IsKnownMissing(known[0], new HashSet<long> { 2 }, listLooksCapped: true));
-    }
-
-    [Fact]
-    public void Complete_clan_list_can_mark_missing_registry_rows_inactive()
-    {
-        Assert.True(ClanDiscovery.IsKnownMissing(
-            new KnownClan(9, 10),
-            new HashSet<long> { 1, 2 },
-            listLooksCapped: false));
-        Assert.False(ClanDiscovery.IsKnownMissing(
-            new KnownClan(9, 10),
-            new HashSet<long> { 1, 2 },
-            listLooksCapped: true));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(true, listed.Length, known.Length));
     }
 
     [Fact]
     public void Empty_discovery_does_not_deactivate_known_clans()
     {
-        Assert.True(ClanDiscovery.ListLooksIncomplete(0, 1));
-        Assert.False(ClanDiscovery.ListLooksIncomplete(0, 0));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(false, 0, 1));
+        Assert.False(ClanDiscovery.ListLooksIncomplete(false, 0, 0));
+    }
+
+    [Fact]
+    public void Only_a_discovery_cut_short_is_incomplete_whatever_its_size()
+    {
+        Assert.False(ClanDiscovery.ListLooksIncomplete(false, 150, 150));
+        Assert.True(ClanDiscovery.ListLooksIncomplete(true, 100, 150));
     }
 
     [Fact]
@@ -55,18 +49,6 @@ public class DomainRulesTests
         var clan = Assert.Single(pending);
         Assert.Equal(2, clan.ClanId);
         Assert.Equal(20, clan.OwnerId);
-    }
-
-    [Fact]
-    public void Meeting_summary_is_posted_once_from_live()
-    {
-        Assert.Equal(MeetingStatus.Suggested, MeetingFlow.Suggest(MeetingStatus.Requested));
-        Assert.True(MeetingFlow.TryBindRoom(MeetingStatus.Suggested, true, out var live));
-        Assert.Equal(MeetingStatus.Live, live);
-        Assert.False(MeetingFlow.TryBindRoom(MeetingStatus.Requested, true, out _));
-        Assert.Equal(MeetingStatus.Posted, MeetingFlow.OnSummaryStored(MeetingStatus.Live));
-        Assert.Equal(MeetingStatus.Posted, MeetingFlow.OnSummaryStored(MeetingStatus.SummaryFailed));
-        Assert.Equal(MeetingStatus.SummaryPending, MeetingFlow.OnSummaryFailed(MeetingStatus.Live));
     }
 
     [Theory]
@@ -188,14 +170,69 @@ public class DomainRulesTests
         Assert.Contains("tương lai", error, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Ai_budget_stops_at_cap()
+    [Theory]
+    [InlineData("sun", DayOfWeek.Sunday)]
+    [InlineData("sunday", DayOfWeek.Sunday)]
+    [InlineData("cn", DayOfWeek.Sunday)]
+    [InlineData("mon", DayOfWeek.Monday)]
+    [InlineData("monday", DayOfWeek.Monday)]
+    [InlineData("t2", DayOfWeek.Monday)]
+    [InlineData("tue", DayOfWeek.Tuesday)]
+    [InlineData("tuesday", DayOfWeek.Tuesday)]
+    [InlineData("t3", DayOfWeek.Tuesday)]
+    [InlineData("wed", DayOfWeek.Wednesday)]
+    [InlineData("wednesday", DayOfWeek.Wednesday)]
+    [InlineData("t4", DayOfWeek.Wednesday)]
+    [InlineData("thu", DayOfWeek.Thursday)]
+    [InlineData("thursday", DayOfWeek.Thursday)]
+    [InlineData("t5", DayOfWeek.Thursday)]
+    [InlineData("fri", DayOfWeek.Friday)]
+    [InlineData("Friday", DayOfWeek.Friday)]
+    [InlineData("t6", DayOfWeek.Friday)]
+    [InlineData("sat", DayOfWeek.Saturday)]
+    [InlineData("saturday", DayOfWeek.Saturday)]
+    [InlineData("T7", DayOfWeek.Saturday)]
+    public void Weekly_meeting_schedule_reads_every_day_name(string day, DayOfWeek expected)
     {
-        Assert.False(AiBudget.TryConsume(1990, 20, 2000, out _));
-        Assert.True(AiBudget.TryConsume(10, 5, 2000, out var used));
-        Assert.Equal(15, used);
-        Assert.False(AiBudget.TryConsume(int.MaxValue - 2, 10, int.MaxValue, out var unchanged));
-        Assert.Equal(int.MaxValue - 2, unchanged);
+        var ok = MeetingScheduleCalculator.TryGetNext(
+            MeetingScheduleKind.Weekly,
+            $"{day} 18:00",
+            "Asia/Ho_Chi_Minh",
+            new DateTimeOffset(2026, 9, 26, 10, 0, 0, TimeSpan.Zero),
+            out var next,
+            out var error);
+
+        Assert.True(ok, error);
+        var local = TimeZoneInfo.ConvertTime(next, TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh"));
+        Assert.Equal(expected, local.DayOfWeek);
+        Assert.Equal(18, local.Hour);
+    }
+
+    [Fact]
+    public void Meeting_schedule_calculator_rejects_a_missing_time_an_unknown_zone_day_or_kind()
+    {
+        var now = new DateTimeOffset(2026, 9, 26, 10, 0, 0, TimeSpan.Zero);
+
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Daily, " ", "Asia/Ho_Chi_Minh", now, out _, out var missing));
+        Assert.Equal("Thiếu thời điểm.", missing);
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Daily, "18:00", "Mars/Olympus_Mons", now, out _, out var zone));
+        Assert.Contains("Mars/Olympus_Mons", zone, StringComparison.Ordinal);
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Weekly, "someday 18:00", "Asia/Ho_Chi_Minh", now, out _, out var day));
+        Assert.Contains("weekly 1 18:00", day, StringComparison.Ordinal);
+        Assert.False(MeetingScheduleCalculator.TryGetNext((MeetingScheduleKind)99, "18:00", "Asia/Ho_Chi_Minh", now, out _, out _));
+    }
+
+    [Fact]
+    public void A_repeating_meeting_without_a_time_is_not_parsed()
+    {
+        Assert.False(MeetingCommandParser.TryParse(["daily"], out _));
+        Assert.False(MeetingCommandParser.TryParse(["weekly"], out _));
+    }
+
+    [Fact]
+    public void An_unknown_role_rule_kind_has_no_storage_name()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(static () => RoleRules.ToStorageName((RoleRuleKind)99));
     }
 
     [Fact]

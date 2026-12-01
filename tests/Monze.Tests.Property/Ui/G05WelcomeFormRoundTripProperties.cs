@@ -63,7 +63,6 @@ public sealed class G05WelcomeFormRoundTripProperties
                 var extra = Submit(shown, choice ? "on" : "off", encoding);
                 var parsed = MonzeWelcomeFormParser.ReadEmbed(extra, current);
                 var draft = embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
-                var fallback = embed ?? new WelcomeEmbedSettings(Title: "Chào mừng", Description: text ?? MonzeMessages.DefaultWelcomeText);
                 var tags = new Dictionary<string, string>
                 {
                     ["section"] = section.ToString(),
@@ -72,7 +71,7 @@ public sealed class G05WelcomeFormRoundTripProperties
                 };
                 foreach (var (id, read) in Properties)
                 {
-                    var expected = Normalize(shown.ContainsKey(id) ? read(draft) : read(fallback));
+                    var expected = Normalize(read(draft));
                     var actual = Normalize(read(parsed));
                     if (actual != expected)
                     {

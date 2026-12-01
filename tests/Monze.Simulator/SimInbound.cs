@@ -26,14 +26,21 @@ public sealed class SimInbound
 
     private SimWorld World => _simulator.World;
 
-    /// <summary>A member writes <paramref name="text"/> in a channel, optionally replying and mentioning users.</summary>
+    /// <summary>
+    /// A member writes <paramref name="text"/> in a channel, optionally replying and mentioning users.
+    /// <paramref name="forgeReference"/> edits the reply reference the way a modified client can:
+    /// the server copies the sender's reference fields unchecked.
+    /// <paramref name="createdAt"/> backdates the message, as one Monze handles late.
+    /// </summary>
     public Task<SimPush> SayAsync(
         long clanId,
         long channelId,
         long userId,
         string text,
         long? replyTo = null,
-        IReadOnlyList<long>? mentions = null)
+        IReadOnlyList<long>? mentions = null,
+        Action<MessageRef>? forgeReference = null,
+        DateTimeOffset? createdAt = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var channel = RequireChannel(clanId, channelId);
@@ -54,7 +61,7 @@ public sealed class SimInbound
             userId,
             MessageContent.CreateText(text).ToJson(),
             0,
-            World.Time.GetUtcNow(),
+            createdAt ?? World.Time.GetUtcNow(),
             replyTo,
             mentions ?? [],
             false,
@@ -80,6 +87,13 @@ public sealed class SimInbound
             }
 
             proto.Mentions = list.ToByteString();
+        }
+
+        if (forgeReference is not null && !proto.References.IsEmpty)
+        {
+            var references = MessageRefList.Parser.ParseFrom(proto.References);
+            forgeReference(references.Refs[0]);
+            proto.References = references.ToByteString();
         }
 
         return _simulator.PushAsync(
@@ -217,7 +231,7 @@ public sealed class SimInbound
             Avatar = user.Avatar,
             IsBot = user.IsBot,
             Online = true,
-            CreateTimeSecond = (uint)member.JoinedAt.ToUnixTimeSeconds()
+            CreateTimeSecond = (uint)user.CreatedAt.ToUnixTimeSeconds()
         };
         profile.JoinedClans.Add(clanId);
         var botId = World.Bot.Id;
@@ -250,6 +264,27 @@ public sealed class SimInbound
             new Envelope { UserClanRemovedEvent = removed },
             session => includesBot || session.HasJoinedClan(clanId),
             Draft(SimPushKind.UserClanRemovedEvent, clanId, 0, 0, userIds.FirstOrDefault()));
+    }
+
+    /// <summary>The owner hands the clan to another member; the event goes to the whole clan.</summary>
+    public Task<SimPush> OwnershipTransferredAsync(long clanId, long newOwnerId)
+    {
+        var previousOwnerId = World.FindClan(clanId)?.OwnerId
+            ?? throw new ArgumentException($"Clan {clanId} does not exist.", nameof(clanId));
+        World.TransferOwnership(clanId, newOwnerId);
+        return _simulator.PushAsync(
+            SimPushKind.TransferOwnershipEvent,
+            new Envelope
+            {
+                TransferOwnershipEvent = new TransferOwnershipEvent
+                {
+                    ClanId = clanId,
+                    PrevOwner = previousOwnerId,
+                    CurrOwner = newOwnerId
+                }
+            },
+            session => session.HasJoinedClan(clanId),
+            Draft(SimPushKind.TransferOwnershipEvent, clanId, 0, 0, newOwnerId));
     }
 
     /// <summary>A member enters a voice room.</summary>

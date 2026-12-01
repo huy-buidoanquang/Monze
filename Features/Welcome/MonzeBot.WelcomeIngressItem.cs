@@ -7,4 +7,5 @@ internal readonly record struct WelcomeIngressItem(
     string Username,
     string DisplayName,
     string AvatarUrl,
-    DateTimeOffset JoinedAt);
+    DateTimeOffset ReceivedAt,
+    WelcomeIngressKind Kind = WelcomeIngressKind.Joined);

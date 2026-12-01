@@ -53,48 +53,7 @@ public sealed partial class MonzeApp
 
         if (request.Kind != MeetingScheduleKind.Now)
         {
-            const string timeZoneId = "Asia/Ho_Chi_Minh";
-            if (!MeetingScheduleCalculator.TryGetNext(
-                    request.Kind,
-                    request.WhenText!,
-                    timeZoneId,
-                    _time.GetUtcNow(),
-                    out var next,
-                    out var error))
-            {
-                return Say(error ?? MonzeMessages.InvalidTime);
-            }
-
-            // CAND-27: warn about the creator's other schedules here (all of them for an admin) that
-            // run less than 30 minutes from this one; the list is read before this one is saved.
-            var nearby = (await _scheduling.ListMeetingSchedulesAsync(clanId, channelId, userId, 20, cancellationToken))
-                .Where(schedule => (schedule.NextRunAt - next).Duration() < ScheduleOverlapWindow)
-                .ToList();
-            var scheduleId = await _scheduling.CreateMeetingScheduleAsync(
-                clanId,
-                channelId,
-                userId,
-                request.Name ?? "Cuộc họp",
-                request.Kind,
-                request.WhenText!,
-                timeZoneId,
-                next,
-                cancellationToken);
-            var saved = MonzeMessages.ScheduleSaved(
-                request.Name ?? "Cuộc họp",
-                scheduleId,
-                request.Kind,
-                next,
-                timeZoneId);
-            return new CommandOutcome
-            {
-                Title = MonzeMessages.TitleMeeting,
-                Text = nearby.Count == 0
-                    ? saved
-                    : saved + "\n" + MonzeMessages.ScheduleOverlap(nearby),
-                Tone = nearby.Count == 0 ? MonzeTone.Ok : MonzeTone.Warn,
-                QuickMeetingScheduleId = scheduleId
-            };
+            return await ScheduleMeetingAsync(clanId, channelId, userId, request, cancellationToken);
         }
 
         var voice = await pickVoice(cancellationToken);
@@ -120,6 +79,57 @@ public sealed partial class MonzeApp
             Text = MonzeMessages.MeetingAgentInstruction,
             Tone = MonzeTone.Ok,
             MeetingInvitation = new MeetingInvitation(voice.VoiceChannelId, voice.Label, SessionId: sessionId)
+        };
+    }
+
+    public async Task<CommandOutcome> ScheduleMeetingAsync(
+        long clanId,
+        long channelId,
+        long userId,
+        MeetingRequest request,
+        CancellationToken cancellationToken)
+    {
+        const string timeZoneId = "Asia/Ho_Chi_Minh";
+        if (!MeetingScheduleCalculator.TryGetNext(
+                request.Kind,
+                request.WhenText!,
+                timeZoneId,
+                _time.GetUtcNow(),
+                out var next,
+                out var error))
+        {
+            return Say(error ?? MonzeMessages.InvalidTime);
+        }
+
+        // CAND-27: warn about the creator's other schedules here (all of them for an admin) that
+        // run less than 30 minutes from this one; the list is read before this one is saved.
+        var nearby = (await _scheduling.ListMeetingSchedulesAsync(clanId, channelId, userId, 20, cancellationToken))
+            .Where(schedule => (schedule.NextRunAt - next).Duration() < ScheduleOverlapWindow)
+            .ToList();
+        var scheduleId = await _scheduling.CreateMeetingScheduleAsync(
+            clanId,
+            channelId,
+            userId,
+            request.Name ?? "Cuộc họp",
+            request.Kind,
+            request.WhenText!,
+            timeZoneId,
+            next,
+            cancellationToken);
+        var saved = MonzeMessages.ScheduleSaved(
+            request.Name ?? "Cuộc họp",
+            scheduleId,
+            request.Kind,
+            next,
+            timeZoneId);
+        return new CommandOutcome
+        {
+            Title = MonzeMessages.TitleMeeting,
+            Text = nearby.Count == 0
+                ? saved
+                : saved + "\n" + MonzeMessages.ScheduleOverlap(nearby),
+            Tone = nearby.Count == 0 ? MonzeTone.Ok : MonzeTone.Warn,
+            QuickMeetingScheduleId = scheduleId
         };
     }
 

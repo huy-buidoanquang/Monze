@@ -92,6 +92,21 @@ public sealed class MonzeClientOptionsTests
         Assert.Equal(withinTwentySeconds, pacer.Available(TimeSpan.FromSeconds(20)));
     }
 
+    [Theory]
+    [Req("REQ-HOST-021")]
+    [InlineData(null, 4_096)]
+    [InlineData("2000", 2_000)]
+    [InlineData("10", 512)]
+    [InlineData("5000000", 100_000)]
+    public void The_entity_cache_holds_the_target_number_of_clans(string? configured, int expected)
+    {
+        var configuration = configured is null ? Configuration() : Configuration(("Mezon:CacheCapacity", configured));
+
+        var options = MonzeBot.CreateClientOptions(configuration, 7, "token", customization: null);
+
+        Assert.Equal(expected, options.CacheCapacity);
+    }
+
     [Fact]
     [Req("REQ-HOST-022")]
     public void Customization_runs_after_configuration_and_can_override_it()

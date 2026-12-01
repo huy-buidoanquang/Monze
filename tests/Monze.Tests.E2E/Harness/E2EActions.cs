@@ -134,9 +134,10 @@ internal static class E2EActions
         string text,
         IReadOnlyList<long>? mentions = null,
         long clanId = AreaWorld.ClanId,
-        long? replyTo = null)
+        long? replyTo = null,
+        Action<Mezon.Net.Internal.Api.MessageRef>? forgeReference = null)
     {
-        var push = await host.Inbound.SayAsync(clanId, channelId, userId, text, replyTo: replyTo, mentions: mentions);
+        var push = await host.Inbound.SayAsync(clanId, channelId, userId, text, replyTo: replyTo, mentions: mentions, forgeReference: forgeReference);
         if (push.DeliveredSessions != 1)
         {
             throw new InvalidOperationException($"Command '{text}' reached {push.DeliveredSessions} bot sessions.");

@@ -153,8 +153,8 @@ public sealed partial class MonzeBot
                     context.CancellationToken);
                 if (delivery is not null)
                 {
-                    await context.ReplyAsync(MessageContent.Parse(delivery.SummaryContentJson));
-                    await context.Channel.SendAsync(MessageContent.Parse(delivery.ActionItemsContentJson));
+                    await ReplyWithinFrameAsync(context, MessageFrameBudget.Fit(MessageContent.Parse(delivery.SummaryContentJson)));
+                    await context.Channel.SendAsync(MessageFrameBudget.Fit(MessageContent.Parse(delivery.ActionItemsContentJson)));
                     return;
                 }
             }

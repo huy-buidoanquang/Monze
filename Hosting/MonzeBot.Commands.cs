@@ -123,10 +123,12 @@ public sealed partial class MonzeBot
                     aiLoadingMessageId,
                     outcome.Fields?.Count ?? 0,
                     outcome.Text?.Length ?? 0);
-                await UpdateCommandAsync(
-                    context,
-                    aiLoadingMessageId,
-                    MonzeMessageBuilder.Card(outcome, _commandOptions));
+                var parts = MonzeMessageBuilder.CardParts(outcome, _commandOptions);
+                await UpdateCommandAsync(context, aiLoadingMessageId, parts[0]);
+                for (var part = 1; part < parts.Count; part++)
+                {
+                    await ReplyCommandAsync(context, parts[part]);
+                }
                 _logger.LogInformation(
                     "AI loading response update sent. Channel={ChannelId}, LoadingMessage={LoadingMessageId}.",
                     context.Channel.Id,

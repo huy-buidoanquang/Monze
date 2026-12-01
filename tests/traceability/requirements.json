@@ -16,14 +16,14 @@
       "title": "Menu help theo quyền, điều hướng trên cùng tin nhắn và đóng",
       "legacyTestIds": ["CMD-HELP", "INT-HELP"],
       "covers": ["cmd:help", "btn:monze_help_*", "msg:TitleHelp", "msg:MonzeHelp", "sdk:context.UpdateEphemeralAsync", "sdk:context.DeleteEphemeralAsync", "log@Hosting/MonzeBot.InteractionResponses.cs"],
-      "tests": ["CommandHelpTests.*", "MonzeUiTests.Help*", "SdkEphemeralContractTests.*", "InteractionAuthorizationTests.*"]
+      "tests": ["CommandHelpTests.*", "MonzeUiTests.Help*", "SdkEphemeralContractTests.*"]
     },
     {
       "id": "REQ-SETUP-001",
       "area": "setup",
       "title": "Setup clan và delegate: chỉ owner, kiểm tra thành viên, không tự uỷ quyền",
       "legacyTestIds": ["CMD-SETUP", "PORT-AUTH"],
-      "covers": ["cmd:setup", "btn:monze_setup_*", "msg:Delegate*", "msg:OwnerAlreadyAdmin", "msg:OwnerOnly", "msg:AdminOnly", "msg:TitleClanSetup", "port:IAuthorizationRepository.*", "table:clan_admin"],
+      "covers": ["cmd:setup", "btn:monze_setup_*", "msg:Delegate*", "msg:OwnerAlreadyAdmin", "msg:OwnerOnly", "msg:AdminOnly", "msg:TitleClanSetup", "port:IAuthorizationRepository.*", "table:clan_admin", "sdk:client.OwnershipTransferred"],
       "tests": ["MonzeAppCommandTests.Setup*", "PostgresAuthorizationSecurityTests.*"]
     },
     {
@@ -103,7 +103,7 @@
       "area": "meeting",
       "title": "Sự kiện Agent: lọc scope, khử trùng, gắn đúng phiên meeting",
       "legacyTestIds": ["EVT-AGENT", "WRK-MEETING"],
-      "covers": ["cfg:Mezon:AgentSse:*", "log@Infrastructure/Agent/AgentSseIdleStream.cs", "table:agent_event", "table:inbox_event", "log@Features/Meeting/MonzeBot.Agent.cs", "log@Features/Meeting/MonzeBot.MeetingIngress.cs", "metric:monze.ingress.agent.*", "metric:monze.agent.*", "cfg:Mezon:AgentBaseUrl"],
+      "covers": ["cfg:Mezon:AgentSse:*", "table:agent_event", "table:inbox_event", "log@Features/Meeting/MonzeBot.Agent.cs", "log@Features/Meeting/MonzeBot.MeetingIngress.cs", "metric:monze.ingress.agent.*", "metric:monze.agent.*", "cfg:Mezon:AgentBaseUrl"],
       "tests": ["AgentEventIdentityTests.*", "AgentEventPayloadTests.*", "AgentEventScopePolicyTests.*", "MeetingIngressItemTests.*", "PostgresMeetingCycleTests.*"]
     },
     {
@@ -152,7 +152,7 @@
       "title": "Inbox tương tác: button và dropdown, actor được xác thực, claim một lần",
       "legacyTestIds": ["PORT-INTERACTION-INBOX"],
       "covers": ["port:IInteractionInboxRepository.*", "table:interaction_inbox", "log@Hosting/MonzeBot.InteractionInbox.cs", "sdk:client.MessageButtonClicked", "sdk:client.DropdownBoxSelected"],
-      "tests": ["PostgresInteractionInboxRepositoryTests.*", "InteractionAuthorizationTests.*"]
+      "tests": ["PostgresInteractionInboxRepositoryTests.*"]
     },
     {
       "id": "REQ-OUT-001",
@@ -311,7 +311,7 @@
       "area": "hosting",
       "title": "Tuỳ chọn client Mezon: gateway, transport, rate limit có clamp",
       "legacyTestIds": [],
-      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:MessageCacheCapacity", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
+      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:MessageCacheCapacity", "cfg:Mezon:CacheCapacity", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
       "tests": []
     },
     {

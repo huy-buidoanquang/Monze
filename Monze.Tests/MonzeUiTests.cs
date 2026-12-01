@@ -266,7 +266,7 @@ public sealed class MonzeUiTests
     }
 
     [Fact]
-    public void Role_dashboard_renders_status_rules_controls_and_caps_at_20_rules()
+    public void Role_dashboard_renders_status_rules_controls_and_caps_at_20_rules_within_the_frame_budget()
     {
         var options = new MonzeCommandOptions("*", MonzeCommandNames.Monze);
         var empty = MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(false, []), options);
@@ -289,9 +289,11 @@ public sealed class MonzeUiTests
         var full = MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(true, rules), options);
         var fullEmbed = Parse(full.RawJson).GetProperty("embed")[0];
         Assert.Equal(MonzeEmbedColors.Success, fullEmbed.GetProperty("color").GetString());
-        Assert.Equal(21, fullEmbed.GetProperty("fields").GetArrayLength());
+        var shownRules = fullEmbed.GetProperty("fields").GetArrayLength() - 1;
+        Assert.InRange(shownRules, 10, 20);
+        Assert.True(MessageFrameBudget.WireBytes(full) <= MessageFrameBudget.ContentBytes);
         Assert.All(full.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
-        Assert.Equal(20, full.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)));
+        Assert.Equal(shownRules, full.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.RoleRemovePrefix, StringComparison.Ordinal)));
         var fullToggle = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(full.Components![0].Components[0]);
         Assert.Equal("Tắt tự động", fullToggle.Label);
 
@@ -306,7 +308,7 @@ public sealed class MonzeUiTests
     }
 
     [Fact]
-    public void Setup_dashboard_renders_delegates_without_raw_ids_and_caps_at_20()
+    public void Setup_dashboard_renders_delegates_without_raw_ids_and_caps_at_20_within_the_frame_budget()
     {
         var options = new MonzeCommandOptions("*", MonzeCommandNames.Monze);
         var delegates = Enumerable.Range(1, 24)
@@ -317,10 +319,12 @@ public sealed class MonzeUiTests
 
         Assert.Equal(MonzeMessages.TitleClanSetup, embed.GetProperty("title").GetString());
         Assert.Equal("Monze · Cấu hình clan", embed.GetProperty("footer").GetProperty("text").GetString());
-        Assert.Equal(21, embed.GetProperty("fields").GetArrayLength());
+        var shownDelegates = embed.GetProperty("fields").GetArrayLength() - 1;
+        Assert.InRange(shownDelegates, 10, 20);
+        Assert.True(MessageFrameBudget.WireBytes(content) <= MessageFrameBudget.ContentBytes);
         Assert.True(MonzeBot.HasInteractiveComponents(content));
         Assert.All(content.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
-        Assert.Equal(20, content.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)));
+        Assert.Equal(shownDelegates, content.Components!.SelectMany(static r => r.Components).Count(static c => c.Id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)));
 
         var removeId = MonzeButtonId.SetupRemoveFor(777);
         Assert.True(MonzeButtonId.TryReadSetupRemove(removeId, out var parsedUserId));

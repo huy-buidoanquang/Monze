@@ -61,7 +61,7 @@ The solution `Monze.slnx` targets net10.0 throughout.
 ### Projects
 - **`Monze.Domain`:** domain values, parsers, rules and calculations. It must not reference PostgreSQL, Redis, Mezon.Net or hosting; today it references nothing.
 - **`Monze.Application`:** use cases, service orchestration, command outcomes, ports and business policies. It references only Domain.
-- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 30 embedded SQL files (`001`–`030`, including `029_clan_member_roster.sql` and `030_outbox_observed_message.sql`), each checked by SHA256 and applied under `pg_advisory_lock`.
+- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 31 embedded SQL files (`001`–`031`, including `029_clan_member_roster.sql`, `030_outbox_observed_message.sql` and `031_outbox_external_message_index.sql`), each checked by SHA256 and applied under `pg_advisory_lock`.
 - **`Monze.csproj` (root project):** the Generic Host, Mezon.Net event adapters, bounded workers and runtime composition.
   - `Hosting/`: the `MonzeBot` partial classes for connection, ingress, inboxes, outbox and routing.
   - `Features/`: Ai, Avatar, Meeting, Roles and Welcome.
@@ -79,7 +79,7 @@ The solution `Monze.slnx` targets net10.0 throughout.
 - It sets `AgentEventUrl` from `Mezon:AgentBaseUrl`.
 - SDK message history is kept in `SqliteMessageStore` under `Monze:SqliteDirectory` (default `data`).
 - Commands use the prefix `*` and the root `monze`. Buttons go through `router.OnButton`.
-- Monze reads Agent SSE through its own `AgentSseManager` and `HttpClient` (`Infrastructure/Agent/AgentEventStream.cs`), not `MezonClient.ConnectAgentSseAsync`. Reconnects send Last-Event-ID (also after a restart: the id is saved next to the message store as `<db>.agent-cursor`), and once the stream has sent two keepalives, silence of three keepalive gaps (at least `Mezon:AgentSse:IdleTimeoutSeconds`, default 45) ends it.
+- Monze reads Agent SSE through its own SDK `AgentSseManager` (`Infrastructure/Agent/AgentEventStream.cs`), not `MezonClient.ConnectAgentSseAsync`, which routes only some event types. Reconnects send Last-Event-ID (also after a restart: the id is saved next to the message store as `<db>.agent-cursor`), and once the stream has sent two keepalives, silence of three keepalive gaps (at least `Mezon:AgentSse:IdleTimeoutSeconds`, default 45) ends it.
 - AI uses `OpenAiCompatibleProvider` when `Monze:Ai:BaseUrl` and its API key are set (default model `gpt-4o-mini`).
 - Redis is optional; without it Monze falls back to PostgreSQL.
 
@@ -171,7 +171,6 @@ The solution `Monze.slnx` targets net10.0 throughout.
   - Commit `packages.lock.json` and keep it consistent.
   - `Mezon:MessageCacheCapacity` defaults to `16` (separate from `CacheCapacity`, fixing `CAND-31`).
   - Do not call bot-blocked Mezon APIs (`ListChannelMessagesAsync`, `ListClanUsersAsync`; F-122).
-  - The `UseLocalMezonSdk` property in two csproj files is not read by anything.
 - **Contract references:** treat `Mezon.Net`, `mezon-api`, `mezon-proto-server`, `mezon`, `mezon-desktop`, `Mezube` and `pm-assistant-bot` as contract references. Change them only if the user explicitly authorizes it.
 - **Generated bindings:** never hand-edit generated protobuf, OpenAPI or other generated bindings. Change the canonical source and regenerate in the repository that owns it.
 - **SDK limitations:**

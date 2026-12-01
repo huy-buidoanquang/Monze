@@ -61,7 +61,7 @@ public sealed class G04MeetingScheduleFormProperties
 
     [Fact]
     [Req("REQ-MTG-001", "REQ-MTG-002")]
-    [Covers("btn:monze_meeting_schedule_submit")]
+    [Covers("btn:monze_meeting_schedule_submit:")]
     public void Schedule_form_reads_every_field_encoding()
     {
         PropertyRun.Run(

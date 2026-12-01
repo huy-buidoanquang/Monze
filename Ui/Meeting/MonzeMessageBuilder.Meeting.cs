@@ -155,15 +155,21 @@ public static partial class MonzeMessageBuilder
     public static MessageContent MeetingSchedules(
         IReadOnlyList<MeetingScheduleSummary> schedules,
         MonzeCommandOptions options)
+        => LargestFitting(Math.Min(20, schedules.Count), shown => MeetingSchedules(schedules, options, shown));
+
+    private static MessageContent MeetingSchedules(
+        IReadOnlyList<MeetingScheduleSummary> schedules,
+        MonzeCommandOptions options,
+        int shown)
     {
-        var fields = new List<MessageEmbedField>(Math.Min(20, schedules.Count) + 1);
+        var fields = new List<MessageEmbedField>(shown + 1);
         if (schedules.Count == 0)
         {
             fields.Add(new MessageEmbedField("Lịch họp", MonzeMessages.MeetingScheduleEmpty));
         }
         else
         {
-            for (var i = 0; i < schedules.Count && i < 20; i++)
+            for (var i = 0; i < shown; i++)
             {
                 var schedule = schedules[i];
                 fields.Add(new MessageEmbedField(
@@ -172,7 +178,7 @@ public static partial class MonzeMessageBuilder
             }
         }
 
-        var rows = new List<IReadOnlyList<MessageComponent>>(1 + ((schedules.Count + 4) / 5));
+        var rows = new List<IReadOnlyList<MessageComponent>>(1 + ((shown + 4) / 5));
         rows.Add(new ButtonBuilder()
             .AddButton(MeetingButtonId.StartNow, "Bắt đầu ngay", style: (int)MessageButtonStyle.Success)
             .AddButton(MeetingButtonId.Schedule, "Lên lịch", style: (int)MessageButtonStyle.Primary)
@@ -180,10 +186,10 @@ public static partial class MonzeMessageBuilder
             .AddButton(MeetingButtonId.Help, "Hướng dẫn", style: (int)MessageButtonStyle.Primary)
             .BuildComponents());
 
-        for (var offset = 0; offset < schedules.Count && offset < 20; offset += 5)
+        for (var offset = 0; offset < shown; offset += 5)
         {
             var row = new ButtonBuilder();
-            var end = Math.Min(offset + 5, schedules.Count);
+            var end = Math.Min(offset + 5, shown);
             for (var i = offset; i < end; i++)
             {
                 row.AddButton(
@@ -255,7 +261,7 @@ public static partial class MonzeMessageBuilder
                 placeholder: "Chọn tần suất")));
 
         var actions = new ButtonBuilder()
-            .AddButton(MeetingButtonId.ScheduleSubmit, "Lưu lịch", style: (int)MessageButtonStyle.Success)
+            .AddButton(MeetingButtonId.ScheduleSubmitPrefix + Guid.NewGuid().ToString("N"), "Lưu lịch", style: (int)MessageButtonStyle.Success)
             .AddButton(MeetingButtonId.ScheduleCancel, "Huỷ", style: (int)MessageButtonStyle.Danger)
             .BuildComponents();
         return BuildWithRows(

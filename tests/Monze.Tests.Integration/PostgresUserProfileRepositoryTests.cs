@@ -26,6 +26,7 @@ public sealed class PostgresUserProfileRepositoryTests
                 "Display Name",
                 "username",
                 "https://cdn.example/avatar.png",
+                null,
                 CancellationToken.None);
 
             var stored = await repository.GetByIdAsync(clanId, userId, CancellationToken.None);
@@ -39,6 +40,25 @@ public sealed class PostgresUserProfileRepositoryTests
                 null,
                 null,
                 null,
+                null,
+                null,
+                CancellationToken.None);
+
+            var afterUnknownAvatar = await repository.GetByIdAsync(
+                clanId,
+                userId,
+                CancellationToken.None);
+            Assert.NotNull(afterUnknownAvatar);
+            Assert.Equal("https://cdn.example/avatar.png", afterUnknownAvatar!.AvatarUrl);
+            Assert.Equal("Clan Nick", afterUnknownAvatar.Label);
+
+            await repository.UpsertAsync(
+                clanId,
+                userId,
+                null,
+                null,
+                null,
+                string.Empty,
                 null,
                 CancellationToken.None);
 
@@ -107,16 +127,40 @@ public sealed class PostgresUserProfileRepositoryTests
             Assert.Contains(active, entry => entry.UserId == humanId && !entry.IsBot && entry.JoinedAt == joinedAt);
             Assert.Contains(active, entry => entry.UserId == botId && entry.IsBot);
 
+            await using var sql = await dataSource.OpenConnectionAsync();
+            await using (var grants = new NpgsqlCommand(
+                "INSERT INTO role_grant(clan_id, role_id, user_id) VALUES (@clan, 7, @human), (@clan, 7, @bot);",
+                sql))
+            {
+                grants.Parameters.AddWithValue("clan", clanId);
+                grants.Parameters.AddWithValue("human", humanId);
+                grants.Parameters.AddWithValue("bot", botId);
+                await grants.ExecuteNonQueryAsync();
+            }
+
             await repository.RecordMembersLeftAsync(clanId, [humanId], joinedAt.AddDays(1), CancellationToken.None);
             Assert.False(await repository.IsActiveMemberAsync(clanId, humanId, CancellationToken.None));
+            await using (var granted = new NpgsqlCommand(
+                "SELECT array_agg(user_id ORDER BY user_id) FROM role_grant WHERE clan_id = @clan;",
+                sql))
+            {
+                granted.Parameters.AddWithValue("clan", clanId);
+                Assert.Equal(new[] { botId }, (long[])(await granted.ExecuteScalarAsync())!);
+            }
+
             Assert.Null(await repository.FindByHandleAsync(clanId, "human_user", CancellationToken.None));
             Assert.DoesNotContain(await repository.ListActiveMembersWithJoinTimeAsync(clanId, CancellationToken.None), entry => entry.UserId == humanId);
 
-            await repository.UpsertAsync(clanId, humanId, "Human Nick", "Human Display", "human_user", "https://cdn.example/human.png", CancellationToken.None);
+            await repository.UpsertAsync(clanId, humanId, "Human Nick", "Human Display", "human_user", "https://cdn.example/human.png", joinedAt.AddHours(12), CancellationToken.None);
+            await repository.UpsertAsync(clanId, humanId, "Human Nick 2", null, null, null, null, CancellationToken.None);
+            Assert.False(await repository.IsActiveMemberAsync(clanId, humanId, CancellationToken.None));
+            Assert.Equal("Human Nick 2", (await repository.GetByIdAsync(clanId, humanId, CancellationToken.None))!.ClanNick);
+
+            await repository.UpsertAsync(clanId, humanId, "Human Nick", "Human Display", "human_user", "https://cdn.example/human.png", joinedAt.AddDays(2), CancellationToken.None);
             Assert.True(await repository.IsActiveMemberAsync(clanId, humanId, CancellationToken.None));
 
-            await repository.UpsertAsync(0, humanId, null, null, null, null, CancellationToken.None);
-            await repository.UpsertAsync(clanId, 0, null, null, null, null, CancellationToken.None);
+            await repository.UpsertAsync(0, humanId, null, null, null, null, null, CancellationToken.None);
+            await repository.UpsertAsync(clanId, 0, null, null, null, null, null, CancellationToken.None);
             Assert.Null(await repository.GetByIdAsync(0, humanId, CancellationToken.None));
             Assert.Null(await repository.GetByIdAsync(clanId, 0, CancellationToken.None));
             await repository.RecordMemberJoinedAsync(0, humanId, false, null, null, null, null, joinedAt, CancellationToken.None);
@@ -136,7 +180,7 @@ public sealed class PostgresUserProfileRepositoryTests
         finally
         {
             await using var connection = await dataSource.OpenConnectionAsync();
-            await using var command = new NpgsqlCommand("DELETE FROM clan_user_profile WHERE clan_id = @clan;", connection);
+            await using var command = new NpgsqlCommand("DELETE FROM clan_user_profile WHERE clan_id = @clan; DELETE FROM role_grant WHERE clan_id = @clan;", connection);
             command.Parameters.AddWithValue("clan", clanId);
             await command.ExecuteNonQueryAsync();
         }

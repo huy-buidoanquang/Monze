@@ -67,13 +67,16 @@ public sealed class SimWorld
     }
 
     /// <summary>Adds or replaces a user account.</summary>
-    public SimWorld User(long id, string username, string? displayName = null, bool isBot = false, string? avatar = null)
+    public SimWorld User(long id, string username, string? displayName = null, bool isBot = false, string? avatar = null, DateTimeOffset? createdAt = null)
     {
         RequirePositive(id, nameof(id));
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         lock (_gate)
         {
-            _users[id] = new SimUser(id, username, displayName ?? username, isBot, avatar ?? string.Empty);
+            _users[id] = new SimUser(id, username, displayName ?? username, isBot, avatar ?? string.Empty)
+            {
+                CreatedAt = createdAt ?? SimUser.DefaultCreatedAt
+            };
         }
 
         return this;
@@ -333,6 +336,25 @@ public sealed class SimWorld
         lock (_gate)
         {
             return _members.Remove((clanId, userId));
+        }
+    }
+
+    /// <summary>Makes a member the clan's owner, as mezon-api TransferOwnership updates clan_desc.creator_id.</summary>
+    public void TransferOwnership(long clanId, long newOwnerId)
+    {
+        lock (_gate)
+        {
+            if (!_clans.TryGetValue(clanId, out var clan))
+            {
+                throw new ArgumentException($"Clan {clanId} does not exist.", nameof(clanId));
+            }
+
+            if (!_members.ContainsKey((clanId, newOwnerId)))
+            {
+                throw new ArgumentException($"User {newOwnerId} is not a member of clan {clanId}.", nameof(newOwnerId));
+            }
+
+            _clans[clanId] = clan with { OwnerId = newOwnerId };
         }
     }
 

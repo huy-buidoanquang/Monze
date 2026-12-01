@@ -85,7 +85,7 @@ public sealed class MeetingAreaTests
 
     [DbFact]
     [Req("REQ-MTG-001", "REQ-MTG-002")]
-    [Covers("btn:monze_meeting_schedule", "btn:monze_meeting_schedule_submit", "btn:monze_meeting_cancel:", "msg:ScheduleSaved", "msg:MeetingScheduleEmpty", "msg:MeetingScheduleCancelled", "msg:MeetingScheduleNotFound")]
+    [Covers("btn:monze_meeting_schedule", "btn:monze_meeting_schedule_submit:", "btn:monze_meeting_cancel:", "msg:ScheduleSaved", "msg:MeetingScheduleEmpty", "msg:MeetingScheduleCancelled", "msg:MeetingScheduleNotFound")]
     public async Task Schedules_are_made_through_the_form_listed_and_cancelled()
     {
         await using var host = await E2EActions.StartAsync("meeting_form");
@@ -98,11 +98,11 @@ public sealed class MeetingAreaTests
         var form = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, MeetingButtonId.Schedule);
         inputs.Add(new(form, ResponseKind.Update));
         Assert.Contains("Lên lịch meeting", E2EContent.Visible(E2EActions.LastUpdateAfter(host, form, listCard)));
-        var invalid = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, MeetingButtonId.ScheduleSubmit,
+        var invalid = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, SubmitId(host, form, listCard),
             Form("Standup", tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "25:99", "once"));
         inputs.Add(new(invalid, ResponseKind.Update));
         Assert.Contains("Giờ phải theo dạng HH:mm.", E2EContent.Visible(E2EActions.LastUpdateAfter(host, invalid, listCard)));
-        var once = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, MeetingButtonId.ScheduleSubmit,
+        var once = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, SubmitId(host, invalid, listCard),
             Form("Standup", tomorrow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "09:30", "once"));
         inputs.Add(new(once, ResponseKind.Update));
         Assert.Contains("Đã lưu lịch \"Standup\"", E2EContent.Visible(E2EActions.LastUpdateAfter(host, once, listCard)));
@@ -110,8 +110,9 @@ public sealed class MeetingAreaTests
         foreach (var (name, kind) in new[] { ("Daily sync", "daily"), ("Weekly review", "weekly") })
         {
             var (_, card) = await ListAsync(host, inputs);
-            inputs.Add(new(await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.Schedule), ResponseKind.Update));
-            var submit = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.ScheduleSubmit,
+            var opened = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.Schedule);
+            inputs.Add(new(opened, ResponseKind.Update));
+            var submit = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, SubmitId(host, opened, card),
                 Form(name, tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "10:00", kind));
             inputs.Add(new(submit, ResponseKind.Update));
             Assert.Contains($"kiểu {kind}", E2EContent.Visible(E2EActions.LastUpdateAfter(host, submit, card)));
@@ -190,6 +191,127 @@ public sealed class MeetingAreaTests
         Assert.Equal(1L, await host.ScalarAsync<long>("SELECT count(*) FROM meeting_session WHERE clan_id = @clan;", ("clan", ClanId)));
         Assert.Equal(1L, await host.ScalarAsync<long>("SELECT count(*) FROM voice_claim WHERE clan_id = @clan AND voice_channel_id = @voice;", ("clan", ClanId), ("voice", VoiceId)));
     }
+
+    /// <summary>
+    /// Buttons skipped the command rate limiter: with every voice room busy,
+    /// each press of "Bắt đầu ngay" looked for a room through Mezon again.
+    /// The button now shares the window of "*meeting", and every other button
+    /// shares the member's general window; a press past it is dropped.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-RL-001")]
+    public async Task Pressing_start_now_again_and_again_is_rate_limited_like_the_command()
+    {
+        var world = AreaWorld.Create();
+        world.JoinVoice(VoiceId, Member2Id);
+        await using var host = await E2EActions.StartAsync("meeting_button_rate", world, configuration: new Dictionary<string, string?> { ["Monze:RateLimit:MeetingLimit"] = "2" });
+        var list = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*meeting");
+        var card = E2EActions.NewMessageAfter(host, list, GeneralId).MessageId;
+        var presses = await E2EOracles.MarkAsync(host);
+        for (var i = 0; i < 5; i++)
+        {
+            await E2EActions.ClickAsync(host, GeneralId, card, MemberId, MeetingButtonId.StartNow);
+        }
+
+        await host.Recorder.WaitForQuietAsync(TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(5));
+        var answered = host.Recorder.Since(presses.Sequence).Where(action => action.Kind == SimActionKind.UpdateEphemeral && action.MessageId == card).ToList();
+        Assert.Contains(MonzeMessages.NoVoiceRoom, E2EContent.Visible(Assert.Single(answered)));
+        Assert.Equal(4, host.Logs.Entries.Count(static entry => entry.Message.StartsWith("Private button click dropped by the rate limiter", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// The form used to be submitted by joining its fields into "*meeting"
+    /// arguments, so a name holding a command word, a frequency or a date was
+    /// parsed as part of the schedule and the form only showed help.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-MTG-002")]
+    public async Task The_form_saves_names_that_look_like_command_words_dates_or_frequencies()
+    {
+        await using var host = await E2EActions.StartAsync("meeting_form_names");
+        var mark = await E2EOracles.MarkAsync(host);
+        var inputs = new List<InputExpectation>();
+        var tomorrow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Vietnam).Date.AddDays(1);
+        var names = new[] { "now standup", "cancel 7 retro", "Họp daily", "Sprint 01/12/2026", "weekly" };
+        for (var i = 0; i < names.Length; i++)
+        {
+            await SubmitThroughFormAsync(host, inputs, names[i], tomorrow, $"{8 + (2 * i):00}:00", "once");
+        }
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
+        Assert.Equal(names, (await host.RowsAsync("SELECT title FROM meeting_schedule WHERE clan_id = @clan ORDER BY id;", ("clan", ClanId))).Select(static row => (string)row[0]!));
+    }
+
+    /// <summary>
+    /// A schedule saved with an overlap warning used to count as not saved:
+    /// its claim was released, so a second click on the same form saved it again.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-MTG-002")]
+    public async Task A_second_click_on_a_form_saved_with_an_overlap_warning_saves_nothing()
+    {
+        await using var host = await E2EActions.StartAsync("meeting_form_double");
+        var mark = await E2EOracles.MarkAsync(host);
+        var inputs = new List<InputExpectation>();
+        var tomorrow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Vietnam).Date.AddDays(1);
+        await SubmitThroughFormAsync(host, inputs, "Standup", tomorrow, "09:00", "once");
+        var (card, submitId, first) = await SubmitThroughFormAsync(host, inputs, "Review", tomorrow, "09:10", "once");
+        Assert.Contains("Đã lưu lịch \"Review\"", E2EContent.Visible(E2EActions.LastUpdateAfter(host, first, card)));
+        var second = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, submitId,
+            Form("Review", tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "09:10", "once"));
+        inputs.Add(new(second, ResponseKind.None));
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
+        Assert.Equal(1L, await host.ScalarAsync<long>("SELECT count(*) FROM meeting_schedule WHERE clan_id = @clan AND title = 'Review';", ("clan", ClanId)));
+    }
+
+    /// <summary>
+    /// "Lên lịch thêm" opens the form again on the same message. Its save used
+    /// to hit the first save's claim (keyed by message and action) and did nothing.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-MTG-002")]
+    public async Task Schedule_more_opens_a_form_that_saves_a_second_schedule()
+    {
+        await using var host = await E2EActions.StartAsync("meeting_form_more");
+        var mark = await E2EOracles.MarkAsync(host);
+        var inputs = new List<InputExpectation>();
+        var tomorrow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Vietnam).Date.AddDays(1);
+        var (card, _, _) = await SubmitThroughFormAsync(host, inputs, "Standup", tomorrow, "09:00", "once");
+        var more = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.Schedule);
+        inputs.Add(new(more, ResponseKind.Update));
+        var retro = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, SubmitId(host, more, card),
+            Form("Retro", tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "15:00", "once"));
+        inputs.Add(new(retro, ResponseKind.Update));
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
+        Assert.Contains("Đã lưu lịch \"Retro\"", E2EContent.Visible(E2EActions.LastUpdateAfter(host, retro, card)));
+        Assert.Equal(new[] { "Standup", "Retro" }, (await host.RowsAsync("SELECT title FROM meeting_schedule WHERE clan_id = @clan ORDER BY id;", ("clan", ClanId))).Select(static row => (string)row[0]!));
+    }
+
+    private static async Task<(long Card, string SubmitId, SimPush Submit)> SubmitThroughFormAsync(
+        MonzeE2EHost host,
+        List<InputExpectation> inputs,
+        string name,
+        DateTime day,
+        string time,
+        string frequency)
+    {
+        var (_, card) = await ListAsync(host, inputs);
+        var form = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.Schedule);
+        inputs.Add(new(form, ResponseKind.Update));
+        var submitId = SubmitId(host, form, card);
+        var submit = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, submitId,
+            Form(name, day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), time, frequency));
+        inputs.Add(new(submit, ResponseKind.Update));
+        Assert.Contains($"Đã lưu lịch \"{name}\"", E2EContent.Visible(E2EActions.LastUpdateAfter(host, submit, card)));
+        return (card, submitId, submit);
+    }
+
+    /// <summary>The "Lưu lịch" button of the form shown by <paramref name="opened"/>.</summary>
+    private static string SubmitId(MonzeE2EHost host, SimPush opened, long card)
+        => E2EContent.Buttons(E2EActions.LastUpdateAfter(host, opened, card))
+            .Single(static id => id.StartsWith(MeetingButtonId.ScheduleSubmitPrefix, StringComparison.Ordinal));
 
     private static async Task<(SimAction List, long Card)> ListAsync(MonzeE2EHost host, List<InputExpectation> inputs)
     {

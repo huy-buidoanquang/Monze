@@ -12,7 +12,7 @@ namespace Monze.Tests.Property.Domain;
 /// OutboxPolicy.MaxAttempts times and held for an admin after that. Only
 /// failures that prove the message never reached the channel count as
 /// attempts; uncertain deliveries are reconciled against the channel before
-/// any resend. OutboxAction.RetryOnce is never returned.
+/// any resend.
 /// </summary>
 public sealed class G12OutboxPolicyProperties
 {
@@ -42,7 +42,7 @@ public sealed class G12OutboxPolicyProperties
                     ["attempts"] = attempts switch { 0 => "zero", < 0 => "negative", < OutboxPolicy.MaxAttempts => "below-limit", _ => "at-limit" }
                 };
                 return PropertyResult.Check(
-                    actual == expected && actual != OutboxAction.RetryOnce,
+                    actual == expected,
                     $"{kind} delivered={delivered} attempts={attempts}",
                     tags,
                     () => $"expected {expected}, got {actual}");

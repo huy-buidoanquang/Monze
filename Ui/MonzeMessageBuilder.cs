@@ -110,6 +110,69 @@ public static partial class MonzeMessageBuilder
 
         return Build(outcome.Title, MonzeEmbedColors.For(outcome.Tone), fields, components: null);
     }
+
+    public static IReadOnlyList<MessageContent> CardParts(CommandOutcome outcome, MonzeCommandOptions options)
+    {
+        var card = Card(outcome, options);
+        if (MessageFrameBudget.WireBytes(card) <= MessageFrameBudget.ContentBytes
+            || outcome.Fields is not { Count: > 0 })
+        {
+            return [card];
+        }
+
+        var fields = ToEmbedFields(outcome);
+        var longest = 0;
+        for (var i = 1; i < fields.Count; i++)
+        {
+            if (MessageFrameBudget.TextBytes(fields[i].Value) > MessageFrameBudget.TextBytes(fields[longest].Value))
+            {
+                longest = i;
+            }
+        }
+
+        var color = MonzeEmbedColors.For(outcome.Tone);
+        var frame = new List<MessageEmbedField>(fields);
+        frame[longest] = new MessageEmbedField(fields[longest].Name, string.Empty, inline: fields[longest].Inline);
+        var budget = MessageFrameBudget.ContentBytes
+            - MessageFrameBudget.WireBytes(Build(outcome.Title + " (99/99)", color, frame, components: null));
+        if (budget < 512)
+        {
+            return [card];
+        }
+
+        var chunks = MessageFrameBudget.Split(fields[longest].Value, budget);
+        var parts = new List<MessageContent>(chunks.Count);
+        for (var part = 0; part < chunks.Count; part++)
+        {
+            var partFields = new List<MessageEmbedField>();
+            if (part == 0)
+            {
+                partFields.AddRange(fields.Take(longest));
+            }
+
+            partFields.Add(new MessageEmbedField(fields[longest].Name, chunks[part], inline: fields[longest].Inline));
+            if (part == chunks.Count - 1)
+            {
+                partFields.AddRange(fields.Skip(longest + 1));
+            }
+
+            parts.Add(Build($"{outcome.Title} ({part + 1}/{chunks.Count})", color, partFields, components: null));
+        }
+
+        return parts;
+    }
+
+    private static MessageContent LargestFitting(int count, Func<int, MessageContent> build)
+    {
+        var content = build(count);
+        while (count > 1 && MessageFrameBudget.WireBytes(content) > MessageFrameBudget.ContentBytes)
+        {
+            content = build(--count);
+        }
+
+        return content;
+    }
+
     public static MessageContent Card(string title, string body, MonzeTone tone)
         => Build(
             title,

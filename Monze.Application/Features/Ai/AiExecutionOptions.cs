@@ -6,8 +6,9 @@ public sealed record AiExecutionOptions(
     int MaxConcurrentRequests)
 {
     public const int MaxOutputCharacters = 4_000;
+    public const int MaxOutputTokens = 1_500;
 
-    public static AiExecutionOptions Default { get; } = new(2_000, 8_000, 2);
+    public static AiExecutionOptions Default { get; } = new(20_000, 8_000, 2);
 
     public AiExecutionOptions Normalize()
         => new(

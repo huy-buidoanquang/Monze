@@ -18,34 +18,30 @@ public sealed partial class MonzeBot
 {
     private async Task OnUserClanRemovedAsync(UserClanRemovedEventData evt)
     {
-        if (evt.ClanId <= 0 || evt.UserIds.Count == 0)
+        if (evt.ClanId <= 0)
         {
             return;
         }
 
-        try
+        var leftAt = _time.GetUtcNow();
+        for (var i = 0; i < evt.UserIds.Count; i++)
         {
-            await _userProfiles.RecordMembersLeftAsync(
+            await EnqueueWelcomeItemAsync(new WelcomeIngressItem(
                 evt.ClanId,
-                evt.UserIds,
-                _time.GetUtcNow(),
-                _runtimeToken);
-        }
-        catch (OperationCanceledException) when (_runtimeToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", evt.ClanId);
+                evt.UserIds[i],
+                false,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                leftAt,
+                WelcomeIngressKind.Left));
         }
     }
 
     private Task EnqueueWelcomeAsync(AddClanUserEventEventData evt)
     {
         var added = (AddClanUserEventResponse)evt;
-        var joinedAt = added.User.CreateTimeSecond > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(added.User.CreateTimeSecond)
-            : _time.GetUtcNow();
+        var joinedAt = _time.GetUtcNow();
         var item = new WelcomeIngressItem(
             added.ClanId,
             added.User.UserId,
@@ -57,6 +53,25 @@ public sealed partial class MonzeBot
         _logger.LogInformation(
             "Welcome join event received and queued. IsBot={IsBot}.",
             item.IsBot);
+        return EnqueueWelcomeItemAsync(item);
+    }
+
+    private Task OnOwnershipTransferredAsync()
+    {
+        _logger.LogInformation("Clan ownership transfer received and queued.");
+        return EnqueueWelcomeItemAsync(new WelcomeIngressItem(
+            0,
+            0,
+            false,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            _time.GetUtcNow(),
+            WelcomeIngressKind.OwnershipTransferred));
+    }
+
+    private Task EnqueueWelcomeItemAsync(WelcomeIngressItem item)
+    {
         if (_welcomeIngress.TryWrite(item.ClanId, item))
         {
             Interlocked.Increment(ref _welcomeIngressDepth);
@@ -108,6 +123,35 @@ public sealed partial class MonzeBot
             Interlocked.Decrement(ref _welcomeIngressDepth);
             try
             {
+                if (item.Kind == WelcomeIngressKind.OwnershipTransferred)
+                {
+                    _logger.LogInformation("A clan changed owner; refreshing the clan registry.");
+                    await RefreshClansAsync(client, cancellationToken, joinKnownClans: false);
+                    continue;
+                }
+
+                if (item.Kind == WelcomeIngressKind.Left)
+                {
+                    try
+                    {
+                        await _userProfiles.RecordMembersLeftAsync(
+                            item.ClanId,
+                            [item.UserId],
+                            item.ReceivedAt,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", item.ClanId);
+                    }
+
+                    continue;
+                }
+
                 if (item.ClanId != 0 && item.UserId == client.BotId)
                 {
                     // Monze itself was added to a clan: register it (and its owner) now
@@ -129,7 +173,7 @@ public sealed partial class MonzeBot
                             item.DisplayName,
                             item.Username,
                             item.AvatarUrl,
-                            item.JoinedAt,
+                            item.ReceivedAt,
                             cancellationToken);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -215,9 +259,15 @@ public sealed partial class MonzeBot
                         targets.Users,
                         targets.Roles,
                         targets.Channels);
-                    var ack = await channel.SendAsync(
+                    var content = MessageFrameBudget.Fit(
                         rendered.Content,
-                        mentions: rendered.Mentions);
+                        MessageFrameBudget.ContentBytes - MessageFrameBudget.MentionBytes(rendered.Mentions),
+                        out var textLength);
+                    var ack = await channel.SendAsync(
+                        content,
+                        mentions: textLength is int length
+                            ? rendered.Mentions.Where(mention => mention.E is not int end || end <= length).ToList()
+                            : rendered.Mentions);
                     if (TryReadMessageId(ack) <= 0)
                     {
                         // SDK 1.6.2 answers a send the platform rejected with an

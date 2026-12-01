@@ -96,6 +96,7 @@ public sealed partial class SimWireCatalogTests
         ["ChannelCreated"] = nameof(SimPushKind.ChannelCreatedEvent),
         ["ChannelUpdated"] = nameof(SimPushKind.ChannelUpdatedEvent),
         ["ChannelDeleted"] = nameof(SimPushKind.ChannelDeletedEvent),
+        ["OwnershipTransferred"] = nameof(SimPushKind.TransferOwnershipEvent),
         ["Connected"] = Socket,
         ["Disconnected"] = Socket,
         ["Reconnecting"] = Socket,
@@ -200,6 +201,7 @@ public sealed partial class SimWireCatalogTests
         client.ChannelCreated += evt => Done(() => Hit(SimPushKind.ChannelCreatedEvent, ((ChannelCreatedEventResponse)evt) is { ChannelId: newChannel, ChannelType: (int)ChannelType.MezonVoice }));
         client.ChannelUpdated += evt => Done(() => Hit(SimPushKind.ChannelUpdatedEvent, ((ChannelUpdatedEventResponse)evt) is { ChannelId: newChannel, ChannelLabel: "renamed" }));
         client.ChannelDeleted += evt => Done(() => Hit(SimPushKind.ChannelDeletedEvent, ((ChannelDeletedEventResponse)evt).ChannelId == newChannel));
+        client.OwnershipTransferred += () => Done(() => Hit(SimPushKind.TransferOwnershipEvent, true));
 
         var inbound = probe.Simulator.Inbound;
         foreach (var kind in Enum.GetValues<SimPushKind>())
@@ -217,6 +219,7 @@ public sealed partial class SimWireCatalogTests
                 SimPushKind.ChannelCreatedEvent => await inbound.ChannelCreatedAsync(SmokeWorld.ClanId, newChannel, "probe room", (int)ChannelType.MezonVoice),
                 SimPushKind.ChannelUpdatedEvent => await inbound.ChannelUpdatedAsync(SmokeWorld.ClanId, newChannel, label: "renamed"),
                 SimPushKind.ChannelDeletedEvent => await inbound.ChannelDeletedAsync(SmokeWorld.ClanId, newChannel),
+                SimPushKind.TransferOwnershipEvent => await inbound.OwnershipTransferredAsync(SmokeWorld.ClanId, SmokeWorld.MemberId),
                 _ => throw new InvalidOperationException($"No probe scenario for push kind {kind}.")
             };
             Assert.Equal(kind, push.Kind);
@@ -341,8 +344,9 @@ public sealed partial class SimWireCatalogTests
         await host.Inbound.ClickButtonAsync(SmokeWorld.ClanId, general, card.MessageId, member, MonzeButtonId.HelpClose);
         await host.Recorder.WaitForAsync(action => action.Kind == SimActionKind.DeleteEphemeral && action.MessageId == card.MessageId, Timeout);
         Assert.True(host.World.FindMessage(card.MessageId)!.Deleted);
-        await host.Inbound.SayAsync(SmokeWorld.ClanId, general, member, "*meeting now");
+        var meeting = await host.Inbound.SayAsync(SmokeWorld.ClanId, general, member, "*meeting now");
         await host.Recorder.WaitForAsync(action => action.Kind == SimActionKind.SendMessage && action.ChannelId == general && action.MentionEveryone, Timeout);
+        await host.WaitForCommandStatusAsync(SmokeWorld.ClanId, general, meeting.MessageId, Timeout);
 
         var beforeClose = host.Recorder.LastSequence;
         Assert.Equal(1, await host.Inbound.CloseSocketAsync());

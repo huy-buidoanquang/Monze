@@ -81,12 +81,15 @@ public sealed partial class MonzeBot
 
     private async Task RefreshClansAsync(
         MezonClient client,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool joinKnownClans = true)
     {
         var known = await _clans.ListClansAsync(cancellationToken);
         _logger.LogInformation("Refreshing Monze clan registry. StoredClans={StoredClans}.", known.Count);
         SetKnownClans(known);
-        var joinedBeforeDiscovery = await JoinClanBatchAsync(client, known, cancellationToken);
+        var joinedBeforeDiscovery = joinKnownClans
+            ? await JoinClanBatchAsync(client, known, cancellationToken)
+            : known.Select(static clan => clan.ClanId).ToHashSet();
 
         var listed = new List<ClanScanItem>();
         var listedIds = new HashSet<long>();
@@ -157,7 +160,7 @@ public sealed partial class MonzeBot
                 ClanDiscovery.AssumedClanCap);
         }
 
-        var incomplete = ClanDiscovery.ListLooksIncomplete(listed.Count, known.Count);
+        var incomplete = ClanDiscovery.ListLooksIncomplete(discoveryCapped, listed.Count, known.Count);
         await _clans.MarkDiscoveryIncompleteAsync(incomplete, cancellationToken);
         foreach (var (item, disposition) in ClanDiscovery.Merge(known, listed))
         {
@@ -186,7 +189,6 @@ public sealed partial class MonzeBot
         _voiceChannelsByClan.Clear();
         _voiceClanByChannel.Clear();
         _voiceSnapshots.InvalidateAll();
-        _welcomeChannelIds.Clear();
         if (_knownClans.Count == 0)
         {
             return;

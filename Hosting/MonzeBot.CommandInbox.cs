@@ -75,7 +75,7 @@ public sealed partial class MonzeBot
                 "Command idempotency claim failed for clan {ClanId} and channel {ChannelId}.",
                 clanId,
                 channelId);
-            await context.ReplyAsync(MonzeMessageBuilder.Card(
+            await ReplyWithinFrameAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMonze,
                 MonzeMessages.TemporaryFailure,
                 MonzeTone.Error));

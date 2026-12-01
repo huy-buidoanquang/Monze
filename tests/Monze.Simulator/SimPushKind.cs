@@ -38,5 +38,8 @@ public enum SimPushKind
     ChannelUpdatedEvent,
 
     /// <summary>ChannelDeletedEvent, raised as MezonClient.ChannelDeleted.</summary>
-    ChannelDeletedEvent
+    ChannelDeletedEvent,
+
+    /// <summary>TransferOwnershipEvent, raised as MezonClient.OwnershipTransferred.</summary>
+    TransferOwnershipEvent
 }

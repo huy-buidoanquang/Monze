@@ -350,6 +350,13 @@ internal static partial class E2EOracles
                     && mine.Count == 1 + edits.Count
                 ? null
                 : "expected one public reply edited in place and nothing else",
+            ResponseKind.EditedReplyContinued => sends.Count >= 2
+                    && sends.All(send => send.ReplyToMessageId == push.MessageId)
+                    && edits.Count >= 1
+                    && edits.All(edit => edit.MessageId == sends[0].MessageId)
+                    && mine.Count == sends.Count + edits.Count
+                ? null
+                : "expected a public reply edited in place followed by further replies and nothing else",
             ResponseKind.Update => updates.Count == 1 && mine.Count == 1 && updates[0].MessageId == push.MessageId && ToActor(updates[0])
                 ? null
                 : "expected exactly one update of the clicked ephemeral to the actor",

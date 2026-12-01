@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Monze.Application;
-using Monze.Application.Commands;
 
 namespace Monze.Ui;
 
@@ -17,9 +16,7 @@ public static class MonzeWelcomeFormParser
 
     public static WelcomeEmbedSettings ReadEmbed(string? extraData, WelcomeSettings? current)
     {
-        var fallback = current?.Embed ?? new WelcomeEmbedSettings(
-            Title: "Chào mừng",
-            Description: current?.Text ?? MonzeMessages.DefaultWelcomeText);
+        var fallback = current?.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
         return new WelcomeEmbedSettings(
             ReadOrDefault(extraData, MonzeButtonId.WelcomeTitle, fallback.Title),
             ReadOrDefault(extraData, MonzeButtonId.WelcomeDescription, fallback.Description),

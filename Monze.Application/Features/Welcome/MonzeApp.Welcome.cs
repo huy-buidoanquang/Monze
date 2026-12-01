@@ -145,9 +145,7 @@ public sealed partial class MonzeApp
 
         var settings = await _welcome.GetWelcomeAsync(clanId, cancellationToken)
             ?? new WelcomeSettings(false, null, 0);
-        var draft = settings.Embed ?? new WelcomeEmbedSettings(
-            Title: "Chào mừng",
-            Description: settings.Text ?? MonzeMessages.DefaultWelcomeText);
+        var draft = settings.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
         var ticket = _welcomeDrafts.Create(clanId, channelId, settings.Enabled,
             draft, _time.GetUtcNow(), settings.Text, settings.Version);
         return new CommandOutcome
@@ -159,33 +157,6 @@ public sealed partial class MonzeApp
             WelcomeDraftToken = ticket.Token,
             WelcomeMessageText = settings.Text
         };
-    }
-
-    public Task<CommandOutcome> GetWelcomeDraftPreviewAsync(
-        long clanId,
-        long channelId,
-        string token,
-        CancellationToken cancellationToken)
-    {
-        if (!_welcomeDrafts.TryGet(
-                token,
-                clanId,
-                channelId,
-                _time.GetUtcNow(),
-                out var ticket))
-        {
-            return Task.FromResult(Say(MonzeMessages.WelcomeDraftInvalid, tone: MonzeTone.Warn));
-        }
-
-        return Task.FromResult(new CommandOutcome
-        {
-            Title = MonzeMessages.WelcomePreview,
-            Text = MonzeMessages.WelcomeDraftReady(),
-            ShowWelcomePreview = true,
-            WelcomeDraft = ticket.Draft,
-            WelcomeDraftToken = ticket.Token,
-            WelcomeMessageText = ticket.Text
-        });
     }
 
     public async Task<CommandOutcome> SaveWelcomeDraftAsync(

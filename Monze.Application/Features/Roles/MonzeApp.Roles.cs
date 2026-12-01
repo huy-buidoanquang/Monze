@@ -233,10 +233,23 @@ public sealed partial class MonzeApp
             clanRules.Add(rules[i]);
         }
 
+        List<Exception>? clanFailures = null;
         foreach (var pair in byClan)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ApplyAutomaticRoleRulesForClanAsync(pair.Key, pair.Value, gateway, cancellationToken);
+            try
+            {
+                await ApplyAutomaticRoleRulesForClanAsync(pair.Key, pair.Value, gateway, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                (clanFailures ??= []).Add(ex);
+            }
+        }
+
+        if (clanFailures is not null)
+        {
+            throw new AggregateException(clanFailures);
         }
     }
 

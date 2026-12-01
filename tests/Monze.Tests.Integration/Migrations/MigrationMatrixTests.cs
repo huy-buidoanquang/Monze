@@ -37,6 +37,36 @@ public sealed class MigrationMatrixTests
         Assert.Equal(MigrationSteps.All.Count, await MigrationSteps.ScalarAsync<long>(database.ConnectionString, "SELECT count(*) FROM schema_migrations;"));
     }
 
+    /// <summary>
+    /// Migrations ran with the data source's command timeout (15 s in
+    /// production), so one that waited on a busy table, or built an index on
+    /// a large one, was cancelled half-way. They now run without a timeout.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-DB-001")]
+    public async Task A_migration_waiting_on_a_busy_table_outlasts_the_command_timeout()
+    {
+        await using var database = await CampaignDatabase.CreateEmptyAsync(Server, "busy");
+        await MigrationSteps.ApplyFirstAsync(database.ConnectionString, MigrationSteps.IndexOf("029"));
+        await using var holder = new NpgsqlConnection(database.ConnectionString);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand("LOCK TABLE clan_user_profile IN ACCESS SHARE MODE;", holder, transaction))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            await transaction.CommitAsync();
+        });
+        await MigrationSteps.ApplyAllAsync(new NpgsqlConnectionStringBuilder(database.ConnectionString) { CommandTimeout = 1 }.ConnectionString);
+        await release;
+
+        Assert.Equal(MigrationSteps.All.Count, await MigrationSteps.ScalarAsync<long>(database.ConnectionString, "SELECT count(*) FROM schema_migrations;"));
+    }
+
     [DbFact]
     [Req("REQ-DB-001")]
     public async Task Every_split_point_reaches_the_template_schema()

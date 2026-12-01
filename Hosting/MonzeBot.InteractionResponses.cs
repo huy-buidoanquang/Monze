@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Mezon.Net.Client;
 using Mezon.Net.Core;
 using Mezon.Net.Models;
@@ -102,6 +103,7 @@ public sealed partial class MonzeBot
         ICommandContext context,
         MessageContent content)
     {
+        content = MessageFrameBudget.Fit(content);
         var isInteractive = HasInteractiveComponents(content);
         long requestedMessageId = 0;
         ChannelMessageAckResponse response;
@@ -115,7 +117,7 @@ public sealed partial class MonzeBot
         }
         else
         {
-            response = await context.ReplyAsync(content);
+            response = await ReplyWithinFrameAsync(context, content);
         }
 
         var messageId = TryReadMessageId(response);
@@ -178,8 +180,49 @@ public sealed partial class MonzeBot
             return await ReplyCommandAsync(context, content);
         }
 
-        await context.Channel.UpdateMessageAsync(messageId, content);
+        await context.Channel.UpdateMessageAsync(messageId, MessageFrameBudget.Fit(content));
         return messageId;
+    }
+
+    private static Task<ChannelMessageAckResponse> ReplyWithinFrameAsync(
+        ICommandContext context,
+        MessageContent content)
+    {
+        var message = context.Message;
+        var quotedBudget = MessageFrameBudget.ContentBytes
+            - MessageFrameBudget.Bytes(content.ToJson())
+            - MessageFrameBudget.Bytes(message.SenderUsername)
+            - MessageFrameBudget.Bytes(message.SenderAvatar);
+        var quoted = message.RawContent;
+        if (MessageFrameBudget.Bytes(quoted) <= quotedBudget)
+        {
+            return context.ReplyAsync(content);
+        }
+
+        return context.Channel.SendAsync(
+            content,
+            references:
+            [
+                new MessageRefParams(
+                    messageRefId: message.Id,
+                    content: QuotedWithin(quoted, quotedBudget),
+                    refType: 0,
+                    messageSenderId: message.SenderId,
+                    messageSenderUsername: message.SenderUsername,
+                    messageSenderAvatar: message.SenderAvatar)
+            ]);
+    }
+
+    private static string? QuotedWithin(string quoted, int maxBytes)
+    {
+        try
+        {
+            return maxBytes > 0 ? MessageFrameBudget.Fit(MessageContent.Parse(quoted), maxBytes).ToJson() : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private async Task<long> UpdatePrivateInteractionAsync(
@@ -196,7 +239,7 @@ public sealed partial class MonzeBot
             return 0;
         }
 
-        var response = await context.UpdateEphemeralAsync(messageId, content);
+        var response = await context.UpdateEphemeralAsync(messageId, MessageFrameBudget.Fit(content));
         var updatedMessageId = TryReadMessageId(response);
         if (updatedMessageId <= 0)
         {

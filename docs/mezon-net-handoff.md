@@ -15,7 +15,7 @@ Monze now targets `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis`, and
    - `SqliteMessageStore` provides `GetMessagesInRangeAsync` and `GetMessageByIdAsync` for local reply-window history (`*ai`) without `ListChannelMessagesAsync`.
 3. **`DEF-08` — `AgentSseManager` idle detection and `Last-Event-ID` resume:**
    - Adds optional keepalive-derived idle timeout (`IdleTimeout`) and `Last-Event-ID` header on reconnect.
-   - Monze currently retains `Infrastructure/Agent/AgentEventStream.cs` (which also persists the cursor to disk across restarts) until the published `2.1.0` package is validated against the live Agent server.
+   - Monze uses this overload (`Infrastructure/Agent/AgentEventStream.cs`) and keeps only its cursor file, which carries Last-Event-ID across restarts.
 4. **`CAND-20` — Documented 1/RTT per-channel FIFO ceiling:**
    - `ChannelSendQueue` documents its intentional `SemaphoreSlim(1)` single-message-in-flight per-channel ordering guarantee (at most 1 send/update/reply per ack RTT per channel).
 

@@ -173,6 +173,36 @@ public sealed class SetupAreaTests
         Assert.True(host.World.FindMessage(addCard.MessageId)!.Deleted);
     }
 
+    [DbFact]
+    [Req("REQ-SETUP-001")]
+    public async Task An_ownership_transfer_gives_owner_rights_to_the_new_owner_and_clears_delegates()
+    {
+        await using var host = await E2EActions.StartAsync("setup_transfer", seedDelegate: true);
+        await host.Inbound.UserAddedAsync(ClanId, Member2Id);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NULL;", ("clan", ClanId), ("user", Member2Id)) == 1,
+            "member2 to be recorded in local roster");
+        Assert.Equal(1L, await DelegatesAsync(host));
+
+        await host.Inbound.OwnershipTransferredAsync(ClanId, MemberId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT owner_id FROM clan_registry WHERE clan_id = @clan;", ("clan", ClanId)) == MemberId,
+            "the new owner to be recorded");
+        Assert.Equal(0L, await DelegatesAsync(host));
+
+        var mark = await E2EOracles.MarkAsync(host);
+        var byNewOwner = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*setup admin add @member2", [Member2Id]);
+        var byOldOwner = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*setup admin remove @member2", [Member2Id]);
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
+            (byNewOwner, ResponseKind.Ephemeral),
+            (byOldOwner, ResponseKind.Reply)));
+        Assert.Contains(MonzeMessages.DelegateAdded, Answer(host, byNewOwner));
+        Assert.Contains(MonzeMessages.OwnerOnly, Answer(host, byOldOwner));
+        Assert.Equal(1L, await DelegatesAsync(host));
+    }
+
     private static string Answer(MonzeE2EHost host, Monze.Simulator.SimPush command)
         => E2EContent.Visible(E2EActions.NewMessageAfter(host, command, GeneralId));
 

@@ -180,6 +180,24 @@ public sealed class MonzeAppCommandTests
         Assert.Equal(1, dependencies.WelcomeConfigurationWrites);
     }
 
+    /// <summary>
+    /// A welcome without an embed is sent with a title only; the preview's
+    /// draft used to put the greeting in the description, so saving it
+    /// showed the greeting twice.
+    /// </summary>
+    [Fact]
+    [Req("REQ-WEL-002")]
+    public async Task Welcome_preview_without_a_saved_embed_drafts_a_title_only_embed()
+    {
+        var dependencies = new MonzeAppTestDependencies { IsAdmin = true, WelcomeSettings = new WelcomeSettings(true, "Chào {user}", 3) };
+        var app = dependencies.CreateApp();
+
+        var preview = await app.GetWelcomePreviewAsync(ClanId, UserId, CancellationToken.None, ChannelId);
+
+        Assert.Equal(new WelcomeEmbedSettings(Title: "Chào mừng"), preview.WelcomeDraft);
+        Assert.Equal("Chào {user}", preview.Text);
+    }
+
     [Fact]
     public async Task Welcome_draft_claim_is_released_when_the_repository_rejects_the_write()
     {
@@ -305,6 +323,35 @@ public sealed class MonzeAppCommandTests
         await app.ApplyAutomaticRoleRulesAsync(CancellationToken.None);
 
         Assert.Contains(dependencies.RoleAssignments, item => item.UserId == 3 && item.RoleId == 80);
+    }
+
+    /// <summary>
+    /// A clan whose role update throws used to end the whole scan, so the
+    /// clans after it never got their roles. Each clan now runs on its own and
+    /// the failures are reported once the scan is done.
+    /// </summary>
+    [Fact]
+    [Req("REQ-ROLE-002")]
+    public async Task A_clan_that_fails_does_not_stop_the_role_scan_of_the_others()
+    {
+        const long BrokenClanId = ClanId + 1;
+        var dependencies = new MonzeAppTestDependencies
+        {
+            RoleAutomationEnabled = true,
+            FailingRoleClanId = BrokenClanId,
+            RoleRules =
+            [
+                new AutoRoleRule(BrokenClanId, 80, RoleRuleKind.Tenure, "30", 1),
+                new AutoRoleRule(ClanId, 80, RoleRuleKind.Tenure, "30", 1)
+            ],
+            Members = [new MemberRoleSnapshot(3, false, DateTimeOffset.UtcNow.AddDays(-60), new HashSet<long>())]
+        };
+        var app = dependencies.CreateApp(withRoleGateway: true);
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => app.ApplyAutomaticRoleRulesAsync(CancellationToken.None));
+
+        Assert.IsType<InvalidOperationException>(Assert.Single(failure.InnerExceptions));
+        Assert.Equal((ClanId, 80L, 3L), Assert.Single(dependencies.RecordedRoleGrants));
     }
 
     [Fact]
@@ -580,7 +627,10 @@ public sealed class MonzeAppCommandTests
         Assert.Equal(0, dependencies.AiProviderCalls);
     }
 
-    /// <summary>Regression for CAND-05: a request the provider does not answer gives its tokens back.</summary>
+    /// <summary>
+    /// Regression for CAND-05: a request the provider does not answer gives its
+    /// tokens back. An answer gives back the answer tokens it did not use.
+    /// </summary>
     [Fact]
     [Req("REQ-AI-001")]
     [Covers("port:IAiUsageRepository.RefundAiAsync")]
@@ -592,7 +642,8 @@ public sealed class MonzeAppCommandTests
         var failed = await app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None);
 
         Assert.Equal(MonzeMessages.AiProviderEmpty, Assert.Single(failed.Fields!).Value);
-        Assert.Equal((ClanId, UserId, 3), Assert.Single(dependencies.AiRefunds));
+        var reserved = AiTokens(MonzeAiInstructions.For(MonzeCommandNames.Translate)) + AiTokens("hello world") + AiExecutionOptions.MaxOutputTokens;
+        Assert.Equal((ClanId, UserId, reserved), Assert.Single(dependencies.AiRefunds));
 
         dependencies.AiHandler = static (_, _, _) => throw new HttpRequestException("down");
         await Assert.ThrowsAsync<HttpRequestException>(() => app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None));
@@ -601,8 +652,11 @@ public sealed class MonzeAppCommandTests
         dependencies.AiHandler = null;
         dependencies.AiResponse = "xin chào";
         await app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None);
-        Assert.Equal(2, dependencies.AiRefunds.Count);
+        Assert.Equal((ClanId, UserId, AiExecutionOptions.MaxOutputTokens - AiTokens("xin chào")), dependencies.AiRefunds[^1]);
+        Assert.Equal(3, dependencies.AiRefunds.Count);
     }
+
+    private static int AiTokens(string text) => (text.Length + 3) / 4;
 
     [Fact]
     public async Task Ai_summary_combines_history_reports_gap_and_releases_concurrency_slot()
