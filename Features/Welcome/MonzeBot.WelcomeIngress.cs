@@ -18,25 +18,23 @@ public sealed partial class MonzeBot
 {
     private async Task OnUserClanRemovedAsync(UserClanRemovedEventData evt)
     {
-        if (evt.ClanId <= 0 || evt.UserIds.Count == 0)
+        if (evt.ClanId <= 0)
         {
             return;
         }
 
-        try
+        var leftAt = _time.GetUtcNow();
+        for (var i = 0; i < evt.UserIds.Count; i++)
         {
-            await _userProfiles.RecordMembersLeftAsync(
+            await EnqueueWelcomeItemAsync(new WelcomeIngressItem(
                 evt.ClanId,
-                evt.UserIds,
-                _time.GetUtcNow(),
-                _runtimeToken);
-        }
-        catch (OperationCanceledException) when (_runtimeToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", evt.ClanId);
+                evt.UserIds[i],
+                false,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                leftAt,
+                WelcomeIngressKind.Left));
         }
     }
 
@@ -132,6 +130,28 @@ public sealed partial class MonzeBot
                     continue;
                 }
 
+                if (item.Kind == WelcomeIngressKind.Left)
+                {
+                    try
+                    {
+                        await _userProfiles.RecordMembersLeftAsync(
+                            item.ClanId,
+                            [item.UserId],
+                            item.ReceivedAt,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", item.ClanId);
+                    }
+
+                    continue;
+                }
+
                 if (item.ClanId != 0 && item.UserId == client.BotId)
                 {
                     // Monze itself was added to a clan: register it (and its owner) now
@@ -153,7 +173,7 @@ public sealed partial class MonzeBot
                             item.DisplayName,
                             item.Username,
                             item.AvatarUrl,
-                            item.JoinedAt,
+                            item.ReceivedAt,
                             cancellationToken);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

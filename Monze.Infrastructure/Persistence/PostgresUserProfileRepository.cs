@@ -17,6 +17,7 @@ public sealed class PostgresUserProfileRepository : IUserProfileRepository
         string? displayName,
         string? username,
         string? avatarUrl,
+        DateTimeOffset? seenAt,
         CancellationToken cancellationToken)
     {
         if (clanId <= 0 || userId <= 0)
@@ -35,17 +36,18 @@ public sealed class PostgresUserProfileRepository : IUserProfileRepository
                 display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), clan_user_profile.display_name),
                 username = COALESCE(NULLIF(EXCLUDED.username, ''), clan_user_profile.username),
                 avatar_url = CASE WHEN @avatar IS NULL THEN clan_user_profile.avatar_url ELSE NULLIF(EXCLUDED.avatar_url, '') END,
-                left_at = NULL,
+                left_at = CASE WHEN clan_user_profile.left_at <= @seen_at THEN NULL ELSE clan_user_profile.left_at END,
                 version = clan_user_profile.version + 1,
                 updated_at = now()
             WHERE clan_user_profile.clan_nick IS DISTINCT FROM COALESCE(NULLIF(EXCLUDED.clan_nick, ''), clan_user_profile.clan_nick)
                OR clan_user_profile.display_name IS DISTINCT FROM COALESCE(NULLIF(EXCLUDED.display_name, ''), clan_user_profile.display_name)
                OR clan_user_profile.username IS DISTINCT FROM COALESCE(NULLIF(EXCLUDED.username, ''), clan_user_profile.username)
                OR clan_user_profile.avatar_url IS DISTINCT FROM CASE WHEN @avatar IS NULL THEN clan_user_profile.avatar_url ELSE NULLIF(EXCLUDED.avatar_url, '') END
-               OR clan_user_profile.left_at IS NOT NULL;
+               OR clan_user_profile.left_at <= @seen_at;
             """,
             connection);
         AddParameters(command, clanId, userId, clanNick, displayName, username, avatarUrl);
+        command.Parameters.AddWithValue("seen_at", NpgsqlDbType.TimestampTz, (object?)seenAt ?? DBNull.Value);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -143,6 +145,9 @@ public sealed class PostgresUserProfileRepository : IUserProfileRepository
             WHERE clan_id = @clan
               AND user_id = ANY(@users)
               AND left_at IS NULL;
+            DELETE FROM role_grant
+            WHERE clan_id = @clan
+              AND user_id = ANY(@users);
             """,
             connection);
         command.Parameters.AddWithValue("clan", NpgsqlDbType.Bigint, clanId);

@@ -34,6 +34,7 @@ internal sealed class StubMeetingUserProfileRepository : IUserProfileRepository
         string? displayName,
         string? username,
         string? avatarUrl,
+        DateTimeOffset? seenAt,
         CancellationToken cancellationToken)
         => Task.CompletedTask;
 

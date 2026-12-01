@@ -325,6 +325,7 @@ public sealed partial class MonzeBot
                     message.DisplayName,
                     message.Username,
                     message.Avatar,
+                    DateTimeOffset.FromUnixTimeSeconds(message.CreateTimeSeconds),
                     cancellationToken);
                 _policyCache.Set(
                     profileKey,

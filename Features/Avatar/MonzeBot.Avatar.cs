@@ -124,6 +124,7 @@ public sealed partial class MonzeBot
                 context.Message.SenderDisplayName ?? context.Author.DisplayName,
                 context.Message.SenderUsername ?? context.Author.Username,
                 selfAvatar,
+                null,
                 context.CancellationToken);
             return new MonzeAvatarTarget(context.Author.Id, selfLabel, selfAvatar);
         }

@@ -315,6 +315,44 @@ public sealed class RoleAreaTests
     private static string Answer(MonzeE2EHost host, SimPush command)
         => E2EContent.Visible(E2EActions.NewMessageAfter(host, command, GeneralId));
 
+    /// <summary>
+    /// Mezon removes a member's roles when they leave. Monze kept its record
+    /// of the roles it had granted them, so a member who came back never got
+    /// the on-join role again.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-ROLE-001")]
+    public async Task A_member_who_left_and_came_back_gets_the_join_role_again()
+    {
+        await using var host = await E2EActions.StartAsync("role_rejoin", timings: static timings => timings with { RoleScanInterval = TimeSpan.FromHours(1) });
+        var mark = await E2EOracles.MarkAsync(host);
+        var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
+        var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
+
+        var membership = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, membership.Sequence);
+        Assert.Equal(new[] { JoinerId }, await GrantsAsync(host, DeveloperRoleId));
+
+        await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;", ("clan", ClanId), ("user", JoinerId)) == 1,
+            "the joiner to be recorded as gone");
+        Assert.Empty(await GrantsAsync(host, DeveloperRoleId));
+
+        var rejoin = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, rejoin.Sequence);
+        await E2EOracles.AssertAsync(host, membership, new ScenarioExpectation());
+        var assignments = host.Recorder.Since(membership.Sequence).Where(static action => action.Kind == SimActionKind.RoleAssignment).ToList();
+        Assert.Equal(2, assignments.Count);
+        Assert.All(assignments, static assignment => Assert.Equal(new[] { JoinerId }, assignment.AddedUserIds));
+        Assert.Contains(DeveloperRoleId, host.World.FindMember(ClanId, JoinerId)!.RoleIds);
+        Assert.Equal(new[] { JoinerId }, await GrantsAsync(host, DeveloperRoleId));
+    }
+
     private static async Task<IReadOnlyList<long>> GrantsAsync(MonzeE2EHost host, long roleId)
         => (await host.RowsAsync(
                 "SELECT user_id FROM role_grant WHERE clan_id = @clan AND role_id = @role ORDER BY user_id;",

@@ -9,6 +9,7 @@ public interface IUserProfileRepository
         string? displayName,
         string? username,
         string? avatarUrl,
+        DateTimeOffset? seenAt,
         CancellationToken cancellationToken);
 
     Task<UserProfileSnapshot?> GetByIdAsync(

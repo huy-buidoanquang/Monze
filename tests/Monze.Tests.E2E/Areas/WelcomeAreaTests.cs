@@ -211,4 +211,74 @@ public sealed class WelcomeAreaTests
         => Assert.Single(await host.RowsAsync(
             "SELECT welcome_enabled, version, welcome_embed::text FROM clan_settings WHERE clan_id = @clan;",
             ("clan", ClanId)));
+
+    /// <summary>
+    /// A leave used to be written straight from the SDK callback while joins
+    /// waited in the welcome lane, so a leave right after a join that was
+    /// still queued found no row, and the join then recorded the member as
+    /// present. Leaves now go through the same lane, after the joins before them.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-WEL-003")]
+    public async Task A_leave_right_after_a_queued_join_leaves_the_member_gone()
+    {
+        await using var host = await E2EActions.StartAsync("welcome_join_leave_order");
+        var newcomers = Enumerable.Range(1, 40).Select(static i => 1_840_000_000_000_100_000L + i).ToArray();
+        foreach (var newcomer in newcomers)
+        {
+            await host.Inbound.UserAddedAsync(ClanId, newcomer);
+        }
+
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = ANY(@users);", ("clan", ClanId), ("users", newcomers)) == newcomers.Length,
+            "the queued joins to be recorded");
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await RosterAsync(host, JoinerId) == "gone",
+            "the joiner to be recorded as gone after the queued joins");
+    }
+
+    /// <summary>
+    /// A message refreshes its sender's profile and, when it was written after
+    /// the member was recorded as gone, brings them back (they rejoined while
+    /// Monze missed the join). A message written before the leave but handled
+    /// after it brought them back as well.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-WEL-003")]
+    public async Task A_message_older_than_the_leave_does_not_bring_the_member_back()
+    {
+        await using var host = await E2EActions.StartAsync("welcome_late_message");
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(host, async () => await RosterAsync(host, JoinerId) == "present", "the joiner to be recorded");
+        var beforeLeave = host.World.Time.GetUtcNow().AddSeconds(-5);
+        await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(host, async () => await RosterAsync(host, JoinerId) == "gone", "the joiner to be recorded as gone");
+
+        host.World.AddMember(ClanId, JoinerId, clanNick: "joiner-before");
+        await host.Inbound.SayAsync(ClanId, GeneralId, JoinerId, "tin nhắn viết trước khi rời", createdAt: beforeLeave);
+        await E2EActions.WaitUntilAsync(host, async () => await NickAsync(host, JoinerId) == "joiner-before", "the late message to refresh the profile");
+        Assert.Equal("gone", await RosterAsync(host, JoinerId));
+
+        host.World.RemoveMember(ClanId, JoinerId);
+        host.World.AddMember(ClanId, JoinerId, clanNick: "joiner-back");
+        await host.Inbound.SayAsync(ClanId, GeneralId, JoinerId, "tôi quay lại rồi", createdAt: host.World.Time.GetUtcNow().AddSeconds(2));
+        await E2EActions.WaitUntilAsync(host, async () => await NickAsync(host, JoinerId) == "joiner-back", "the new message to refresh the profile");
+        Assert.Equal("present", await RosterAsync(host, JoinerId));
+    }
+
+    private static Task<string?> RosterAsync(MonzeE2EHost host, long userId)
+        => host.ScalarAsync<string>(
+            "SELECT CASE WHEN left_at IS NULL THEN 'present' ELSE 'gone' END FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user;",
+            ("clan", ClanId),
+            ("user", userId));
+
+    private static Task<string?> NickAsync(MonzeE2EHost host, long userId)
+        => host.ScalarAsync<string>(
+            "SELECT clan_nick FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user;",
+            ("clan", ClanId),
+            ("user", userId));
 }

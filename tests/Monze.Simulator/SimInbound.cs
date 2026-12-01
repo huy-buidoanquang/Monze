@@ -30,6 +30,7 @@ public sealed class SimInbound
     /// A member writes <paramref name="text"/> in a channel, optionally replying and mentioning users.
     /// <paramref name="forgeReference"/> edits the reply reference the way a modified client can:
     /// the server copies the sender's reference fields unchecked.
+    /// <paramref name="createdAt"/> backdates the message, as one Monze handles late.
     /// </summary>
     public Task<SimPush> SayAsync(
         long clanId,
@@ -38,7 +39,8 @@ public sealed class SimInbound
         string text,
         long? replyTo = null,
         IReadOnlyList<long>? mentions = null,
-        Action<MessageRef>? forgeReference = null)
+        Action<MessageRef>? forgeReference = null,
+        DateTimeOffset? createdAt = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var channel = RequireChannel(clanId, channelId);
@@ -59,7 +61,7 @@ public sealed class SimInbound
             userId,
             MessageContent.CreateText(text).ToJson(),
             0,
-            World.Time.GetUtcNow(),
+            createdAt ?? World.Time.GetUtcNow(),
             replyTo,
             mentions ?? [],
             false,

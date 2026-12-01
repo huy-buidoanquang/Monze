@@ -106,6 +106,7 @@ public sealed partial class MonzeBot
                             item.ParticipantLabel,
                             null,
                             null,
+                            null,
                             cancellationToken);
                         break;
                     case MeetingIngressKind.RealtimeReset:
