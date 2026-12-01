@@ -170,6 +170,71 @@ public class DomainRulesTests
         Assert.Contains("tương lai", error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("sun", DayOfWeek.Sunday)]
+    [InlineData("sunday", DayOfWeek.Sunday)]
+    [InlineData("cn", DayOfWeek.Sunday)]
+    [InlineData("mon", DayOfWeek.Monday)]
+    [InlineData("monday", DayOfWeek.Monday)]
+    [InlineData("t2", DayOfWeek.Monday)]
+    [InlineData("tue", DayOfWeek.Tuesday)]
+    [InlineData("tuesday", DayOfWeek.Tuesday)]
+    [InlineData("t3", DayOfWeek.Tuesday)]
+    [InlineData("wed", DayOfWeek.Wednesday)]
+    [InlineData("wednesday", DayOfWeek.Wednesday)]
+    [InlineData("t4", DayOfWeek.Wednesday)]
+    [InlineData("thu", DayOfWeek.Thursday)]
+    [InlineData("thursday", DayOfWeek.Thursday)]
+    [InlineData("t5", DayOfWeek.Thursday)]
+    [InlineData("fri", DayOfWeek.Friday)]
+    [InlineData("Friday", DayOfWeek.Friday)]
+    [InlineData("t6", DayOfWeek.Friday)]
+    [InlineData("sat", DayOfWeek.Saturday)]
+    [InlineData("saturday", DayOfWeek.Saturday)]
+    [InlineData("T7", DayOfWeek.Saturday)]
+    public void Weekly_meeting_schedule_reads_every_day_name(string day, DayOfWeek expected)
+    {
+        var ok = MeetingScheduleCalculator.TryGetNext(
+            MeetingScheduleKind.Weekly,
+            $"{day} 18:00",
+            "Asia/Ho_Chi_Minh",
+            new DateTimeOffset(2026, 9, 26, 10, 0, 0, TimeSpan.Zero),
+            out var next,
+            out var error);
+
+        Assert.True(ok, error);
+        var local = TimeZoneInfo.ConvertTime(next, TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh"));
+        Assert.Equal(expected, local.DayOfWeek);
+        Assert.Equal(18, local.Hour);
+    }
+
+    [Fact]
+    public void Meeting_schedule_calculator_rejects_a_missing_time_an_unknown_zone_day_or_kind()
+    {
+        var now = new DateTimeOffset(2026, 9, 26, 10, 0, 0, TimeSpan.Zero);
+
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Daily, " ", "Asia/Ho_Chi_Minh", now, out _, out var missing));
+        Assert.Equal("Thiếu thời điểm.", missing);
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Daily, "18:00", "Mars/Olympus_Mons", now, out _, out var zone));
+        Assert.Contains("Mars/Olympus_Mons", zone, StringComparison.Ordinal);
+        Assert.False(MeetingScheduleCalculator.TryGetNext(MeetingScheduleKind.Weekly, "someday 18:00", "Asia/Ho_Chi_Minh", now, out _, out var day));
+        Assert.Contains("weekly 1 18:00", day, StringComparison.Ordinal);
+        Assert.False(MeetingScheduleCalculator.TryGetNext((MeetingScheduleKind)99, "18:00", "Asia/Ho_Chi_Minh", now, out _, out _));
+    }
+
+    [Fact]
+    public void A_repeating_meeting_without_a_time_is_not_parsed()
+    {
+        Assert.False(MeetingCommandParser.TryParse(["daily"], out _));
+        Assert.False(MeetingCommandParser.TryParse(["weekly"], out _));
+    }
+
+    [Fact]
+    public void An_unknown_role_rule_kind_has_no_storage_name()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(static () => RoleRules.ToStorageName((RoleRuleKind)99));
+    }
+
     [Fact]
     public void Ai_execution_limits_are_normalized()
     {
