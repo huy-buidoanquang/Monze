@@ -364,7 +364,10 @@ public sealed class RoleAreaTests
         var membership = await E2EOracles.MarkAsync(host);
         await host.Inbound.UserAddedAsync(ClanId, JoinerId);
         await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, membership.Sequence);
-        Assert.Equal(new[] { JoinerId }, await GrantsAsync(host, DeveloperRoleId));
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => (await GrantsAsync(host, DeveloperRoleId)).SequenceEqual(new[] { JoinerId }),
+            "the join role grant to be recorded");
 
         await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
         await E2EActions.WaitUntilAsync(
@@ -381,7 +384,10 @@ public sealed class RoleAreaTests
         Assert.Equal(2, assignments.Count);
         Assert.All(assignments, static assignment => Assert.Equal(new[] { JoinerId }, assignment.AddedUserIds));
         Assert.Contains(DeveloperRoleId, host.World.FindMember(ClanId, JoinerId)!.RoleIds);
-        Assert.Equal(new[] { JoinerId }, await GrantsAsync(host, DeveloperRoleId));
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => (await GrantsAsync(host, DeveloperRoleId)).SequenceEqual(new[] { JoinerId }),
+            "the join role grant to be recorded");
     }
 
     private static async Task<IReadOnlyList<long>> GrantsAsync(MonzeE2EHost host, long roleId)
