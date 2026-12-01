@@ -344,8 +344,9 @@ public sealed partial class SimWireCatalogTests
         await host.Inbound.ClickButtonAsync(SmokeWorld.ClanId, general, card.MessageId, member, MonzeButtonId.HelpClose);
         await host.Recorder.WaitForAsync(action => action.Kind == SimActionKind.DeleteEphemeral && action.MessageId == card.MessageId, Timeout);
         Assert.True(host.World.FindMessage(card.MessageId)!.Deleted);
-        await host.Inbound.SayAsync(SmokeWorld.ClanId, general, member, "*meeting now");
+        var meeting = await host.Inbound.SayAsync(SmokeWorld.ClanId, general, member, "*meeting now");
         await host.Recorder.WaitForAsync(action => action.Kind == SimActionKind.SendMessage && action.ChannelId == general && action.MentionEveryone, Timeout);
+        await host.WaitForCommandStatusAsync(SmokeWorld.ClanId, general, meeting.MessageId, Timeout);
 
         var beforeClose = host.Recorder.LastSequence;
         Assert.Equal(1, await host.Inbound.CloseSocketAsync());
