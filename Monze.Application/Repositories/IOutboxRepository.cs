@@ -20,7 +20,8 @@ public interface IOutboxRepository
     /// held ('uncertain') when <paramref name="failed"/>, otherwise back to
     /// 'pending' with a backoff. <paramref name="countsAsAttempt"/> = false is
     /// for a send that provably never left the process (the socket was
-    /// closed): it is retried without using up the row's attempts.
+    /// closed): it is retried without using up the row's attempts. A send held
+    /// for reconciliation passes false too: requeueing it counts the attempt.
     /// </summary>
     Task CompleteOutboxAsync(
         long id,

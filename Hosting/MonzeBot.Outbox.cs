@@ -273,7 +273,8 @@ public sealed partial class MonzeBot
                     item.LeaseToken,
                     null,
                     true,
-                    "delivery-uncertain");
+                    "delivery-uncertain",
+                    countsAsAttempt: false);
                 return;
             }
 
@@ -311,7 +312,7 @@ public sealed partial class MonzeBot
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Stopping while the send may be on the wire: reconcile it rather than resend it.
-            await TryCompleteOutboxAsync(item.Id, item.LeaseToken, null, true, "delivery-uncertain");
+            await TryCompleteOutboxAsync(item.Id, item.LeaseToken, null, true, "delivery-uncertain", countsAsAttempt: false);
             throw;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -322,7 +323,7 @@ public sealed partial class MonzeBot
             {
                 // The message may be on the channel: reconcile, never resend blindly.
                 MonzeMetrics.OutboxUncertain.Add(1);
-                await TryCompleteOutboxAsync(item.Id, item.LeaseToken, null, true, "delivery-uncertain");
+                await TryCompleteOutboxAsync(item.Id, item.LeaseToken, null, true, "delivery-uncertain", countsAsAttempt: false);
                 return;
             }
 
