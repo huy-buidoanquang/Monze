@@ -155,7 +155,7 @@ public static partial class MonzeMessageBuilder
     public static MessageContent MeetingSchedules(
         IReadOnlyList<MeetingScheduleSummary> schedules,
         MonzeCommandOptions options)
-        => LargestFitting(Math.Min(20, schedules.Count), shown => MeetingSchedules(schedules, options, shown));
+        => LargestFitting(Math.Min(MeetingScheduleCard.MaxShown, schedules.Count), shown => MeetingSchedules(schedules, options, shown));
 
     private static MessageContent MeetingSchedules(
         IReadOnlyList<MeetingScheduleSummary> schedules,
@@ -175,6 +175,15 @@ public static partial class MonzeMessageBuilder
                 fields.Add(new MessageEmbedField(
                     $"#{schedule.Id} · {TrimLabel(schedule.Name)}",
                     $"Lần tới: {FormatScheduleTime(schedule)}\nKiểu: {FormatScheduleKind(schedule)}\n{options.DirectCommand(MonzeCommandNames.Meeting, "cancel", schedule.Id.ToString())}"));
+            }
+
+            if (shown < schedules.Count)
+            {
+                fields.Add(new MessageEmbedField(
+                    string.Empty,
+                    MonzeMessages.MeetingSchedulesHidden(
+                        schedules.Count - shown,
+                        schedules.Count > MeetingScheduleCard.MaxShown)));
             }
         }
 
