@@ -85,6 +85,11 @@ public static class MonzeMessages
             + string.Join(", ", schedules.Select(static schedule => $"\"{schedule.Name}\" (#{schedule.Id}, {LocalSchedule.Describe(schedule.NextRunAt, schedule.TimeZoneId)})"))
             + ". Các cuộc họp có thể tranh phòng voice.";
 
+    public static string MeetingSchedulesHidden(int count, bool atLeast)
+        => atLeast
+            ? $"Còn ít nhất {count} lịch khác không hiện."
+            : $"Còn {count} lịch khác không hiện.";
+
     /// <summary>CAND-27: told to the requester once per occurrence that waits for a free voice room.</summary>
     public static string SchedulePostponed(string name, long id)
         => $"Lịch \"{name}\" (#{id}) chưa bắt đầu được vì không còn phòng voice trống. Monze sẽ thử lại mỗi 5 phút.";

@@ -122,9 +122,10 @@ public sealed class G21G31MessageBuilderProperties
                     "schedules" => ids.Contains(MeetingButtonId.StartNow)
                         && FitsList(
                             content,
-                            outcome.MeetingSchedules!.Count == 0 ? fieldCount - 1 : fieldCount,
+                            outcome.MeetingSchedules!.Count == 0 ? fieldCount - 1 : ScheduleFields(content),
                             ids.Count(static id => id.StartsWith(MeetingButtonId.CancelPrefix, StringComparison.Ordinal)),
-                            outcome.MeetingSchedules.Count),
+                            outcome.MeetingSchedules.Count)
+                        && fieldCount == Math.Max(1, ScheduleFields(content) + (ScheduleFields(content) < outcome.MeetingSchedules.Count ? 1 : 0)),
                     "role-dashboard" => ids.Contains(MonzeButtonId.RoleToggle)
                         && FitsList(
                             content,
@@ -212,6 +213,9 @@ public sealed class G21G31MessageBuilderProperties
             iterations: 5_000,
             declare: static ledger => ledger.Dimension("reply", "none", "same", "new"));
     }
+
+    private static int ScheduleFields(MessageContent content)
+        => content.Embeds![0].Fields?.Count(static field => field.Name.StartsWith('#')) ?? 0;
 
     private static bool FitsList(MessageContent content, int shown, int buttons, int entries)
     {

@@ -22,7 +22,7 @@ public sealed partial class MonzeApp
                 clanId,
                 channelId,
                 userId,
-                20,
+                MeetingScheduleCard.MaxShown + 1,
                 cancellationToken);
             return new CommandOutcome
             {

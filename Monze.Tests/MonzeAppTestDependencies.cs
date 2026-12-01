@@ -48,6 +48,7 @@ internal sealed class MonzeAppTestDependencies :
     public long ScheduleId { get; set; } = 7;
     public bool ScheduleCancelled { get; set; } = true;
     public IReadOnlyList<MeetingScheduleSummary> MeetingSchedules { get; set; } = [];
+    public int? LastMeetingScheduleListLimit { get; private set; }
     public int ScheduleCreateCalls { get; private set; }
 
     public bool AiAllowed { get; set; } = true;
@@ -429,7 +430,10 @@ internal sealed class MonzeAppTestDependencies :
         long userId,
         int limit,
         CancellationToken cancellationToken)
-        => Task.FromResult(MeetingSchedules);
+    {
+        LastMeetingScheduleListLimit = limit;
+        return Task.FromResult(MeetingSchedules);
+    }
 
     public Task<bool> CancelMeetingScheduleAsync(
         long clanId,

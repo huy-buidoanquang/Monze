@@ -258,4 +258,41 @@ public sealed class MeetingUiTests
         Assert.Contains("Sprint Review", fields[0].GetProperty("name").GetString(), StringComparison.Ordinal);
         Assert.Contains("Town hall", fields[1].GetProperty("name").GetString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Meeting_schedule_card_says_how_many_schedules_it_leaves_out()
+    {
+        var (shown, note) = ScheduleCard(LongSchedules(20));
+
+        Assert.InRange(shown, 1, 19);
+        Assert.Equal($"Còn {20 - shown} lịch khác không hiện.", note);
+    }
+
+    [Fact]
+    public void Meeting_schedule_card_says_at_least_when_more_schedules_exist_than_were_loaded()
+    {
+        var (shown, note) = ScheduleCard(LongSchedules(21));
+
+        Assert.InRange(shown, 1, 20);
+        Assert.Equal($"Còn ít nhất {21 - shown} lịch khác không hiện.", note);
+    }
+
+    private static (int Shown, string? Note) ScheduleCard(IReadOnlyList<MeetingScheduleSummary> schedules)
+    {
+        var content = MonzeMessageBuilder.MeetingSchedules(schedules, new MonzeCommandOptions("*", null));
+        var fields = JsonDocument.Parse(content.RawJson).RootElement.GetProperty("embed")[0].GetProperty("fields");
+        var shown = fields.EnumerateArray().Count(static field => field.GetProperty("name").GetString()!.StartsWith('#'));
+        return (shown, fields.GetArrayLength() > shown ? fields[shown].GetProperty("value").GetString() : null);
+    }
+
+    private static MeetingScheduleSummary[] LongSchedules(int count)
+        => Enumerable.Range(1, count)
+            .Select(static i => new MeetingScheduleSummary(
+                100 + i,
+                "Họp đồng bộ tiến độ phát hành và kiểm thử ứng dụng trên môi trường thử nghiệm",
+                MeetingScheduleKind.Daily,
+                new DateTimeOffset(2026, 12, 2, 2, 0, 0, TimeSpan.Zero),
+                "Asia/Ho_Chi_Minh",
+                1))
+            .ToArray();
 }

@@ -512,6 +512,23 @@ public sealed class MonzeAppCommandTests
     }
 
     [Fact]
+    public async Task Listing_meeting_schedules_loads_one_more_than_the_card_shows()
+    {
+        var dependencies = new MonzeAppTestDependencies();
+        var app = dependencies.CreateApp();
+
+        await app.HandleMeetingAsync(
+            ClanId,
+            ChannelId,
+            UserId,
+            [],
+            _ => Task.FromResult<MeetingVoiceCandidate?>(null),
+            CancellationToken.None);
+
+        Assert.Equal(21, dependencies.LastMeetingScheduleListLimit);
+    }
+
+    [Fact]
     public async Task Meeting_schedule_and_cancel_use_the_current_text_channel()
     {
         var dependencies = new MonzeAppTestDependencies();
