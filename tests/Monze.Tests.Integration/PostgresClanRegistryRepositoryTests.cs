@@ -40,6 +40,62 @@ public sealed class PostgresClanRegistryRepositoryTests
         }
     }
 
+    [DbFact]
+    public async Task A_returning_clan_with_a_new_owner_clears_delegates_and_invalidates_settings()
+    {
+        var state = await ReturnAsync(sameOwner: false);
+        Assert.Equal(0L, state.AdminCount);
+        Assert.Equal(6L, state.SettingsVersion);
+    }
+
+    [DbFact]
+    public async Task A_returning_clan_with_the_same_owner_keeps_its_delegates()
+    {
+        var state = await ReturnAsync(sameOwner: true);
+        Assert.Equal(1L, state.AdminCount);
+        Assert.Equal(5L, state.SettingsVersion);
+    }
+
+    private static async Task<(long OwnerId, long AdminCount, long SettingsVersion)> ReturnAsync(bool sameOwner)
+    {
+        var connectionString = PostgresTestConfiguration.ReadConnectionString();
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        var clanId = -Random.Shared.NextInt64(1, long.MaxValue);
+        var oldOwnerId = Random.Shared.NextInt64(1, long.MaxValue);
+        var ownerId = sameOwner ? oldOwnerId : Random.Shared.NextInt64(1, long.MaxValue);
+        var adminId = Random.Shared.NextInt64(1, long.MaxValue);
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        await SeedClanAsync(dataSource, clanId, oldOwnerId, adminId);
+        var repository = new PostgresClanRegistryRepository(dataSource);
+        try
+        {
+            await using (var connection = await dataSource.OpenConnectionAsync())
+            await using (var inactive = new NpgsqlCommand(
+                "UPDATE clan_registry SET inactive_reason = 'not returned by complete discovery' WHERE clan_id = @clan;",
+                connection))
+            {
+                inactive.Parameters.AddWithValue("clan", clanId);
+                await inactive.ExecuteNonQueryAsync();
+            }
+
+            await repository.ApplyClanScanAsync(
+                new ClanScanItem(clanId, ownerId),
+                ClanScanDisposition.Inserted,
+                CancellationToken.None);
+
+            var state = await ReadStateAsync(dataSource, clanId);
+            Assert.Equal(ownerId, state.OwnerId);
+            Assert.Contains(clanId, (await repository.ListClansAsync(CancellationToken.None)).Select(static clan => clan.ClanId));
+            return state;
+        }
+        finally
+        {
+            await CleanupClanAsync(dataSource, clanId);
+        }
+    }
+
     private static async Task SeedClanAsync(NpgsqlDataSource dataSource, long clanId, long ownerId, long adminId)
     {
         await using var connection = await dataSource.OpenConnectionAsync();

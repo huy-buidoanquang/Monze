@@ -32,6 +32,12 @@ public sealed class PostgresClanRegistryRepository : IClanRegistryRepository
         if (disposition == ClanScanDisposition.Inserted)
         {
             await using var insert = new NpgsqlCommand("""
+                DELETE FROM clan_admin
+                WHERE clan_id = @id
+                  AND EXISTS (SELECT 1 FROM clan_registry WHERE clan_id = @id AND owner_id <> @owner);
+                UPDATE clan_settings SET version = version + 1
+                WHERE clan_id = @id
+                  AND EXISTS (SELECT 1 FROM clan_registry WHERE clan_id = @id AND owner_id <> @owner);
                 INSERT INTO clan_registry(clan_id, owner_id) VALUES (@id, @owner)
                 ON CONFLICT (clan_id) DO UPDATE
                 SET owner_id = EXCLUDED.owner_id,

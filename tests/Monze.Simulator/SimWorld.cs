@@ -339,6 +339,25 @@ public sealed class SimWorld
         }
     }
 
+    /// <summary>Makes a member the clan's owner, as mezon-api TransferOwnership updates clan_desc.creator_id.</summary>
+    public void TransferOwnership(long clanId, long newOwnerId)
+    {
+        lock (_gate)
+        {
+            if (!_clans.TryGetValue(clanId, out var clan))
+            {
+                throw new ArgumentException($"Clan {clanId} does not exist.", nameof(clanId));
+            }
+
+            if (!_members.ContainsKey((clanId, newOwnerId)))
+            {
+                throw new ArgumentException($"User {newOwnerId} is not a member of clan {clanId}.", nameof(newOwnerId));
+            }
+
+            _clans[clanId] = clan with { OwnerId = newOwnerId };
+        }
+    }
+
     /// <summary>Adds a channel without raising an event (use SimInbound.ChannelCreatedAsync for the event).</summary>
     public SimChannel AddChannel(
         long clanId,

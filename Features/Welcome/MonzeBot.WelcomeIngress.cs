@@ -55,6 +55,25 @@ public sealed partial class MonzeBot
         _logger.LogInformation(
             "Welcome join event received and queued. IsBot={IsBot}.",
             item.IsBot);
+        return EnqueueWelcomeItemAsync(item);
+    }
+
+    private Task OnOwnershipTransferredAsync()
+    {
+        _logger.LogInformation("Clan ownership transfer received and queued.");
+        return EnqueueWelcomeItemAsync(new WelcomeIngressItem(
+            0,
+            0,
+            false,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            _time.GetUtcNow(),
+            WelcomeIngressKind.OwnershipTransferred));
+    }
+
+    private Task EnqueueWelcomeItemAsync(WelcomeIngressItem item)
+    {
         if (_welcomeIngress.TryWrite(item.ClanId, item))
         {
             Interlocked.Increment(ref _welcomeIngressDepth);
@@ -106,6 +125,13 @@ public sealed partial class MonzeBot
             Interlocked.Decrement(ref _welcomeIngressDepth);
             try
             {
+                if (item.Kind == WelcomeIngressKind.OwnershipTransferred)
+                {
+                    _logger.LogInformation("A clan changed owner; refreshing the clan registry.");
+                    await RefreshClansAsync(client, cancellationToken, joinKnownClans: false);
+                    continue;
+                }
+
                 if (item.ClanId != 0 && item.UserId == client.BotId)
                 {
                     // Monze itself was added to a clan: register it (and its owner) now

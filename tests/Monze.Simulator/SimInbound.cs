@@ -252,6 +252,27 @@ public sealed class SimInbound
             Draft(SimPushKind.UserClanRemovedEvent, clanId, 0, 0, userIds.FirstOrDefault()));
     }
 
+    /// <summary>The owner hands the clan to another member; the event goes to the whole clan.</summary>
+    public Task<SimPush> OwnershipTransferredAsync(long clanId, long newOwnerId)
+    {
+        var previousOwnerId = World.FindClan(clanId)?.OwnerId
+            ?? throw new ArgumentException($"Clan {clanId} does not exist.", nameof(clanId));
+        World.TransferOwnership(clanId, newOwnerId);
+        return _simulator.PushAsync(
+            SimPushKind.TransferOwnershipEvent,
+            new Envelope
+            {
+                TransferOwnershipEvent = new TransferOwnershipEvent
+                {
+                    ClanId = clanId,
+                    PrevOwner = previousOwnerId,
+                    CurrOwner = newOwnerId
+                }
+            },
+            session => session.HasJoinedClan(clanId),
+            Draft(SimPushKind.TransferOwnershipEvent, clanId, 0, 0, newOwnerId));
+    }
+
     /// <summary>A member enters a voice room.</summary>
     public Task<SimPush> VoiceJoinAsync(long clanId, long channelId, long userId)
     {
