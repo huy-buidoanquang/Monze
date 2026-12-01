@@ -129,9 +129,18 @@ public sealed partial class MonzeBot
         try
         {
             var channel = await client.GetChannelAsync(schedule.ChannelId, cancellationToken);
-            await channel.SendEphemeralAsync(
+            var requestedMessageId = AllocateEphemeralMessageId(0);
+            var response = await channel.SendEphemeralAsync(
                 MonzeMessageBuilder.SchedulePostponed(schedule.Name, schedule.Id),
-                schedule.RequesterId);
+                schedule.RequesterId,
+                messageId: requestedMessageId);
+            var messageId = TryReadMessageId(response);
+            if (messageId <= 0)
+            {
+                messageId = requestedMessageId;
+            }
+
+            RememberPrivateInteraction(channel.ClanId, channel.Id, messageId, schedule.RequesterId);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
