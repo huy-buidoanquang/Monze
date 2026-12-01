@@ -42,6 +42,23 @@ public sealed class PostgresUserProfileRepositoryTests
                 null,
                 CancellationToken.None);
 
+            var afterUnknownAvatar = await repository.GetByIdAsync(
+                clanId,
+                userId,
+                CancellationToken.None);
+            Assert.NotNull(afterUnknownAvatar);
+            Assert.Equal("https://cdn.example/avatar.png", afterUnknownAvatar!.AvatarUrl);
+            Assert.Equal("Clan Nick", afterUnknownAvatar.Label);
+
+            await repository.UpsertAsync(
+                clanId,
+                userId,
+                null,
+                null,
+                null,
+                string.Empty,
+                CancellationToken.None);
+
             var afterAvatarRemoval = await repository.GetByIdAsync(
                 clanId,
                 userId,

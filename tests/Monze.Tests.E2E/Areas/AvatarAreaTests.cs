@@ -83,6 +83,41 @@ public sealed class AvatarAreaTests
     }
 
     /// <summary>
+    /// A voice join names the participant but carries no avatar. Recording it
+    /// used to store that missing avatar over the one Monze had, so joining a
+    /// voice room wiped the member's avatar.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-AVA-001")]
+    public async Task Joining_a_voice_room_keeps_the_stored_avatar()
+    {
+        await using var host = await E2EActions.StartAsync("avatar_voice");
+        await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "chào mọi người"));
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await StoredAvatarAsync(host, MemberId) == MemberAvatar,
+            "the member's avatar to be stored");
+        await host.Inbound.VoiceJoinAsync(ClanId, VoiceId, MemberId);
+        await host.Inbound.VoiceJoinAsync(ClanId, VoiceId, Member2Id);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", Member2Id)) == 1,
+            "the later voice join to be recorded");
+
+        Assert.Equal(MemberAvatar, await StoredAvatarAsync(host, MemberId));
+        var mark = await E2EOracles.MarkAsync(host);
+        var avatar = await E2EActions.CommandAsync(host, GeneralId, Member2Id, "*avatar member");
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((avatar, ResponseKind.Reply)));
+        Assert.Equal(MemberAvatar, Assert.Single(E2EContent.Parse(E2EActions.NewMessageAfter(host, avatar, GeneralId)).Embeds!).Image?.Url);
+    }
+
+    private static Task<string?> StoredAvatarAsync(MonzeE2EHost host, long userId)
+        => host.ScalarAsync<string>(
+            "SELECT COALESCE(avatar_url, '') FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user;",
+            ("clan", ClanId),
+            ("user", userId));
+
+    /// <summary>
     /// A reply's reference (sender id, names, avatar) is filled in by the
     /// replying client and copied by the server unchecked. Where Monze keeps
     /// the channel's history, the command takes the sender from it; elsewhere
