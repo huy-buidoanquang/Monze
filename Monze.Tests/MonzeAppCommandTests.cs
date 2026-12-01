@@ -580,7 +580,10 @@ public sealed class MonzeAppCommandTests
         Assert.Equal(0, dependencies.AiProviderCalls);
     }
 
-    /// <summary>Regression for CAND-05: a request the provider does not answer gives its tokens back.</summary>
+    /// <summary>
+    /// Regression for CAND-05: a request the provider does not answer gives its
+    /// tokens back. An answer gives back the answer tokens it did not use.
+    /// </summary>
     [Fact]
     [Req("REQ-AI-001")]
     [Covers("port:IAiUsageRepository.RefundAiAsync")]
@@ -592,7 +595,8 @@ public sealed class MonzeAppCommandTests
         var failed = await app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None);
 
         Assert.Equal(MonzeMessages.AiProviderEmpty, Assert.Single(failed.Fields!).Value);
-        Assert.Equal((ClanId, UserId, 3), Assert.Single(dependencies.AiRefunds));
+        var reserved = AiTokens(MonzeAiInstructions.For(MonzeCommandNames.Translate)) + AiTokens("hello world") + AiExecutionOptions.MaxOutputTokens;
+        Assert.Equal((ClanId, UserId, reserved), Assert.Single(dependencies.AiRefunds));
 
         dependencies.AiHandler = static (_, _, _) => throw new HttpRequestException("down");
         await Assert.ThrowsAsync<HttpRequestException>(() => app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None));
@@ -601,8 +605,11 @@ public sealed class MonzeAppCommandTests
         dependencies.AiHandler = null;
         dependencies.AiResponse = "xin chào";
         await app.HandleMonzeAsync(ClanId, ChannelId, UserId, ["ai", "translate", "hello world"], CancellationToken.None);
-        Assert.Equal(2, dependencies.AiRefunds.Count);
+        Assert.Equal((ClanId, UserId, AiExecutionOptions.MaxOutputTokens - AiTokens("xin chào")), dependencies.AiRefunds[^1]);
+        Assert.Equal(3, dependencies.AiRefunds.Count);
     }
+
+    private static int AiTokens(string text) => (text.Length + 3) / 4;
 
     [Fact]
     public async Task Ai_summary_combines_history_reports_gap_and_releases_concurrency_slot()

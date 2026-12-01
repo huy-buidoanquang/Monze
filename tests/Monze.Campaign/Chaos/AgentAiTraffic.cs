@@ -270,7 +270,10 @@ public sealed class AgentAiTraffic
             // or returns empty (CAND-05); only answered calls spend tokens.
             if (final is AiResult.Answered)
             {
-                expectedTokens += (AiInput.Length + 3) / 4;
+                var answer = _http.Options.AiReply(new SimAiRequest(null, null, AiInput, null));
+                expectedTokens += (MonzeAiInstructions.For(MonzeCommandNames.Translate).Length + 3) / 4
+                    + (AiInput.Length + 3) / 4
+                    + Math.Min(Monze.Application.AiExecutionOptions.MaxOutputTokens, (answer.Length + 3) / 4);
             }
         }
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Monze.Application;
 using Monze.Application.Commands;
 using Monze.Simulator;
 using Monze.Testing;
@@ -11,8 +12,9 @@ namespace Monze.Tests.E2E.Workflows;
 /// <summary>
 /// AI commands against the fake OpenAI-compatible provider (SimHttpHost
 /// /v1/chat/completions, Bearer = the AI key canary): a completion edits the
-/// loading card into the provider's text and spends (input length + 3) / 4
-/// tokens of the per-user daily cap; an exhausted cap answers
+/// loading card into the provider's text; it reserves the instruction, the
+/// input and 1,500 answer tokens ((length + 3) / 4 each) of the per-user daily
+/// cap and gives back what the answer did not use; an exhausted cap answers
 /// AiBudgetExceeded without calling the provider; 429, 500, 503, a timeout,
 /// an empty, a malformed and an oversized answer each end in AiProviderEmpty.
 /// CAND-05 (budget spent on a failed call is not refunded) is a known defect.
@@ -24,15 +26,17 @@ public sealed class AiWorkflowTests
     [Covers("msg:AiBudgetExceeded")]
     public async Task A_completion_spends_budget_and_an_exhausted_cap_skips_the_provider()
     {
+        const string first = "xin chào mọi người!!";
+        const string second = "một câu dài hơn hẳn câu trước một chút";
+        var prompt = Tokens(MonzeAiInstructions.For(MonzeCommandNames.Translate)) + Tokens(first);
+        var cap = prompt + AiExecutionOptions.MaxOutputTokens;
         await using var http = await E2EActions.HttpAsync(static request => $"Bản dịch: {request.Input}");
         await using var host = await E2EActions.StartAsync(
             "wf_ai_budget",
             http: http,
             agent: false,
-            configuration: new Dictionary<string, string?> { ["Monze:Ai:DailyTokenCap"] = "12" });
+            configuration: new Dictionary<string, string?> { ["Monze:Ai:DailyTokenCap"] = cap.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         var mark = await E2EOracles.MarkAsync(host);
-        const string first = "xin chào mọi người!!";
-        const string second = "một câu dài hơn hẳn câu trước một chút";
         var ok = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*ai translate " + first);
         var over = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*ai translate " + second);
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((ok, ResponseKind.EditedReply), (over, ResponseKind.EditedReply)));
@@ -42,11 +46,54 @@ public sealed class AiWorkflowTests
         var request = Assert.Single(http.AiRequests);
         Assert.Equal("gpt-4o-mini", request.Model);
         Assert.Equal(first, request.Input);
-        Assert.Equal(8192, request.MaxTokens);
+        Assert.Equal(AiExecutionOptions.MaxOutputTokens, request.MaxTokens);
         Assert.False(string.IsNullOrWhiteSpace(request.Instruction));
-        Assert.Equal((first.Length + 3) / 4, await host.ScalarAsync<int>("SELECT tokens FROM ai_usage WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", MemberId)));
-        await E2EOracles.AssertInvariantsAsync(host, aiDailyTokenCap: 12);
+        Assert.Equal(prompt + Tokens("Bản dịch: " + first), await host.ScalarAsync<int>("SELECT tokens FROM ai_usage WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", MemberId)));
+        await E2EOracles.AssertInvariantsAsync(host, aiDailyTokenCap: cap);
     }
+
+    /// <summary>
+    /// The cap used to count only the question while each answer could use up
+    /// to 8,192 tokens, so short questions with long answers had no real limit.
+    /// Each call now reserves its answer and keeps what the answer used, so
+    /// the questions stop being answered once the cap is spent.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-AI-001")]
+    public async Task Short_questions_with_long_answers_stop_at_the_daily_cap()
+    {
+        const int Cap = 6_000;
+        var answer = new string('a', 2_800);
+        await using var http = await E2EActions.HttpAsync(_ => answer);
+        await using var host = await E2EActions.StartAsync(
+            "wf_ai_cap_answers",
+            http: http,
+            agent: false,
+            configuration: new Dictionary<string, string?> { ["Monze:Ai:DailyTokenCap"] = Cap.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        var mark = await E2EOracles.MarkAsync(host);
+        var questions = new List<SimPush>();
+        for (var i = 0; i < 10; i++)
+        {
+            questions.Add(await E2EActions.CommandAsync(host, GeneralId, MemberId, $"*ai translate câu {i}"));
+        }
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = questions.Select(static question => new InputExpectation(question, ResponseKind.EditedReply)).ToList() });
+        var prompt = Tokens(MonzeAiInstructions.For(MonzeCommandNames.Translate)) + Tokens("câu 0");
+        var (answered, spent) = (0, 0);
+        while (answered < questions.Count && spent + prompt + AiExecutionOptions.MaxOutputTokens <= Cap)
+        {
+            spent += prompt + Tokens(answer);
+            answered++;
+        }
+
+        Assert.InRange(answered, 1, questions.Count - 1);
+        Assert.Equal(answered, http.AiRequests.Count);
+        Assert.Equal(spent, await host.ScalarAsync<int>("SELECT tokens FROM ai_usage WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", MemberId)));
+        Assert.All(questions.Skip(answered), question => Assert.Contains(MonzeMessages.AiBudgetExceeded, E2EContent.Visible(LastEdit(host, question))));
+        await E2EOracles.AssertInvariantsAsync(host, aiDailyTokenCap: Cap);
+    }
+
+    private static int Tokens(string text) => (text.Length + 3) / 4;
 
     /// <summary>
     /// Regression for CAND-05: MonzeApp.CompleteAiAsync

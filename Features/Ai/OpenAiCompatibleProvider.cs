@@ -31,7 +31,7 @@ public sealed class OpenAiCompatibleProvider : IAiProvider
         var payload = JsonSerializer.Serialize(new
         {
             model = _model,
-            max_tokens = 8192,
+            max_tokens = AiExecutionOptions.MaxOutputTokens,
             temperature = 0.2,
             enable_thinking = false,
             messages = new object[]

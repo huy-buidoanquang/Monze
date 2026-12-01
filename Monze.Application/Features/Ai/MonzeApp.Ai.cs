@@ -81,11 +81,12 @@ public sealed partial class MonzeApp
         IAiProvider ai,
         CancellationToken cancellationToken)
     {
-        var estimatedTokens = Math.Max(1, (input.Length + 3) / 4);
+        var instruction = MonzeAiInstructions.For(module);
+        var reservedTokens = AiTokens(instruction) + AiTokens(input) + AiExecutionOptions.MaxOutputTokens;
         var budget = await _aiUsage.ConsumeAiAsync(
             clanId,
             userId,
-            estimatedTokens,
+            reservedTokens,
             _aiOptions.DailyTokenCap,
             cancellationToken);
         if (!budget.Allowed)
@@ -93,7 +94,6 @@ public sealed partial class MonzeApp
             return Say(MonzeMessages.AiBudgetExceeded, title: AiTitleFor(module), tone: MonzeTone.Warn);
         }
 
-        var instruction = MonzeAiInstructions.For(module);
         string? generated;
         bool gap;
         try
@@ -103,7 +103,7 @@ public sealed partial class MonzeApp
         }
         catch
         {
-            await _aiUsage.RefundAiAsync(clanId, userId, estimatedTokens, CancellationToken.None);
+            await _aiUsage.RefundAiAsync(clanId, userId, reservedTokens, CancellationToken.None);
             throw;
         }
 
@@ -111,7 +111,11 @@ public sealed partial class MonzeApp
         {
             // Nothing was answered (error status, timeout, empty or malformed
             // body): the request does not count against the budget (CAND-05).
-            await _aiUsage.RefundAiAsync(clanId, userId, estimatedTokens, cancellationToken);
+            await _aiUsage.RefundAiAsync(clanId, userId, reservedTokens, cancellationToken);
+        }
+        else if (AiTokens(generated) < AiExecutionOptions.MaxOutputTokens)
+        {
+            await _aiUsage.RefundAiAsync(clanId, userId, AiExecutionOptions.MaxOutputTokens - AiTokens(generated), cancellationToken);
         }
 
         var body = LimitAiOutput(generated ?? MonzeMessages.AiProviderEmpty);
@@ -134,6 +138,8 @@ public sealed partial class MonzeApp
             HasGap = gap
         };
     }
+
+    private static int AiTokens(string text) => (text.Length + 3) / 4;
 
     public static string AiTitleFor(string? module)
         => MonzeCommandNames.Normalize(module ?? string.Empty) switch

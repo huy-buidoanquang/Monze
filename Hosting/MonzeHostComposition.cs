@@ -70,7 +70,7 @@ internal static class MonzeHostComposition
         builder.Services.AddSingleton(new MonzeCommandOptions(commandPrefix, commandRoot));
         builder.Services.AddSingleton(MonzeConnectionRetryOptions.From(builder.Configuration));
         builder.Services.AddSingleton(new AiExecutionOptions(
-            builder.Configuration.GetValue("Monze:Ai:DailyTokenCap", 2_000),
+            builder.Configuration.GetValue("Monze:Ai:DailyTokenCap", 20_000),
             builder.Configuration.GetValue("Monze:Ai:MaxInputCharacters", 8_000),
             builder.Configuration.GetValue("Monze:Ai:MaxConcurrentRequests", 2)).Normalize());
         builder.Services.AddSingleton(services => new MonzeCommandRateLimiter(new MonzeRateLimitOptions(
