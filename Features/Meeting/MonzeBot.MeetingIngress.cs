@@ -60,9 +60,14 @@ public sealed partial class MonzeBot
     /// </summary>
     private void SaveAgentCursor()
     {
+        if (_agentCursorHeld || _processedAgentEventId is not { } eventId)
+        {
+            return;
+        }
+
         try
         {
-            _agentEvents?.SaveCursor();
+            _agentEvents?.SaveCursor(eventId);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -82,11 +87,12 @@ public sealed partial class MonzeBot
                 switch (item.Kind)
                 {
                     case MeetingIngressKind.AgentEvent when item.AgentEvent is not null:
-                        await ProcessAgentAsync(
+                        await ProcessAgentWithRetryAsync(
                             client,
                             item.AgentEvent,
                             item.AgentKind,
                             cancellationToken);
+                        _processedAgentEventId = item.AgentEvent.EventId ?? _processedAgentEventId;
                         break;
                     case MeetingIngressKind.VoiceEmpty:
                         await _meeting.CloseMeetingContextAsync(
@@ -125,6 +131,7 @@ public sealed partial class MonzeBot
             }
             catch (Exception ex)
             {
+                _agentCursorHeld |= item.Kind == MeetingIngressKind.AgentEvent;
                 _logger.LogWarning(ex, "Agent event worker failed.");
             }
         }

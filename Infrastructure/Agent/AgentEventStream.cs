@@ -40,7 +40,7 @@ internal sealed class AgentEventStream : IAsyncDisposable
     public Task ConnectAsync(CancellationToken cancellationToken) => _manager.ConnectAsync(cancellationToken);
 
     /// <summary>Saves the resume cursor (<see cref="AgentSseResumeState.Save"/>): only once every event handed over was processed.</summary>
-    public void SaveCursor() => _state.Save();
+    public void SaveCursor(string eventId) => _state.Save(eventId);
 
     public async ValueTask DisposeAsync()
     {

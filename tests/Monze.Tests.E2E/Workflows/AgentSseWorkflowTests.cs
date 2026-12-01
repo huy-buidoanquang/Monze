@@ -113,6 +113,61 @@ public sealed class AgentSseWorkflowTests
         await E2EOracles.AssertInvariantsAsync(second);
     }
 
+    /// <summary>
+    /// An Agent event whose processing failed was logged and dropped, so a
+    /// short database outage lost the room's start and with it the summary.
+    /// The event is now retried a few times with a growing delay.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-MTG-003")]
+    public async Task An_agent_event_that_fails_once_is_retried_and_applies()
+    {
+        await using var http = await E2EActions.HttpAsync();
+        await using var host = await E2EActions.StartAsync("wf_sse_retry", http: http, timings: static timings => timings with { AgentScopeRetryBase = TimeSpan.FromMilliseconds(500) });
+        await http.WaitForSseAsync(1, E2EOracles.Timeout);
+        await MeetingAgentWorkflowTests.MeetingNowAsync(host);
+        const string room = "sim-room-retry";
+        await host.ScalarAsync<int>("ALTER TABLE inbox_event RENAME TO inbox_event_offline; SELECT 1;");
+        await http.PublishAgentEventAsync("room_started", room, VoiceId, ClanId);
+        await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Agent event", StringComparison.Ordinal) && entry.Exception is not null, 1);
+        await host.ScalarAsync<int>("ALTER TABLE inbox_event_offline RENAME TO inbox_event; SELECT 1;");
+
+        await MeetingAgentWorkflowTests.WaitForStatusAsync(host, room, "live");
+        Assert.DoesNotContain(host.Logs.Entries, static entry => entry.Message.StartsWith("Agent event worker failed", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The resume cursor was the id of the last event read, so an event that
+    /// failed was skipped for good once a later event was saved. The cursor
+    /// is now the last event processed, and an event dropped after its
+    /// retries holds it, so a restart replays the dropped event.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-MTG-003")]
+    public async Task An_agent_event_dropped_after_its_retries_is_replayed_after_a_restart()
+    {
+        await using var http = await E2EActions.HttpAsync();
+        await using var first = await E2EActions.StartAsync("wf_sse_dropped", http: http);
+        await http.WaitForSseAsync(1, E2EOracles.Timeout);
+        await MeetingAgentWorkflowTests.MeetingNowAsync(first);
+        const string room = "sim-room-dropped";
+        await http.PublishAgentEventAsync("room_started", room, VoiceId, ClanId);
+        await MeetingAgentWorkflowTests.WaitForStatusAsync(first, room, "live");
+
+        await first.ScalarAsync<int>("ALTER TABLE inbox_event RENAME TO inbox_event_offline; SELECT 1;");
+        await http.PublishAgentEventAsync("room_ended", room, VoiceId, ClanId);
+        await E2EActions.WaitForLogsAsync(first, static entry => entry.Message.StartsWith("Agent event worker failed", StringComparison.Ordinal), 1);
+        await first.ScalarAsync<int>("ALTER TABLE inbox_event_offline RENAME TO inbox_event; SELECT 1;");
+        await http.PublishAgentEventAsync("room_started", "sim-room-elsewhere", VoiceId, OtherClanId);
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        Assert.Equal("live", await first.ScalarAsync<string>("SELECT status FROM meeting_session WHERE room_id = @room;", ("room", room)));
+        await first.StopHostAsync();
+
+        await using var second = await E2EActions.StartAsync("wf_sse_dropped_2", database: first.Database, simulator: first.Simulator, dataDirectory: first.DataDirectory, http: http);
+        await MeetingAgentWorkflowTests.WaitForStatusAsync(second, room, "summary_pending");
+        Assert.True(http.Requests.Last(static request => request.Route == SimHttpRoute.AgentSse).HadLastEventId);
+    }
+
     [DbFact]
     [Req("REQ-MTG-003", "REQ-MTG-004")]
     public async Task Duplicate_reordered_malformed_foreign_oversized_and_empty_events_apply_once()

@@ -11,6 +11,31 @@ namespace Monze;
 
 public sealed partial class MonzeBot
 {
+    private const int AgentEventAttempts = 4;
+    private string? _processedAgentEventId;
+    private bool _agentCursorHeld;
+
+    private async Task ProcessAgentWithRetryAsync(
+        MezonClient client,
+        AgentSseSessionEvent evt,
+        AgentEventKind kind,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await ProcessAgentAsync(client, evt, kind, cancellationToken);
+                return;
+            }
+            catch (Exception ex) when (attempt < AgentEventAttempts && !cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Agent event processing failed; retry {Attempt} of {Retries}.", attempt, AgentEventAttempts - 1);
+                await Task.Delay(_timings.AgentScopeRetryBase * (1 << (attempt - 1)), _time, cancellationToken);
+            }
+        }
+    }
+
     private async Task ProcessAgentAsync(
         MezonClient client,
         AgentSseSessionEvent evt,
@@ -87,9 +112,9 @@ public sealed partial class MonzeBot
         {
             try
             {
-                await _meeting.ReleaseInboxAsync("agent", eventKey, cancellationToken);
+                await _meeting.ReleaseInboxAsync("agent", eventKey, CancellationToken.None);
             }
-            catch (Exception releaseException) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception releaseException)
             {
                 _logger.LogWarning(releaseException, "Could not release Agent inbox claim {EventKey} after processing failure.", eventKey);
             }

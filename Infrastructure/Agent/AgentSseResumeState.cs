@@ -34,22 +34,21 @@ internal sealed class AgentSseResumeState
     }
 
     /// <summary>
-    /// Writes the last event id to the cursor file. Call it only once every
-    /// event handed to Monze so far has been processed, so a saved id never
-    /// skips one. One caller at a time.
+    /// Writes <paramref name="eventId"/> to the cursor file. Pass the id of an
+    /// event Monze has finished with, every event before it included, so a
+    /// saved id never skips one. One caller at a time.
     /// </summary>
-    public void Save()
+    public void Save(string eventId)
     {
-        var current = LastEventId;
-        if (_cursorPath is null || current is null || current == _saved)
+        if (_cursorPath is null || eventId == _saved)
         {
             return;
         }
 
         var temporary = _cursorPath + ".tmp";
-        File.WriteAllText(temporary, current);
+        File.WriteAllText(temporary, eventId);
         File.Move(temporary, _cursorPath, overwrite: true);
-        _saved = current;
+        _saved = eventId;
     }
 
     private static string? TryRead(string path)
