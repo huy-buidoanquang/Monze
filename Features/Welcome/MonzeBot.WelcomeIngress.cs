@@ -43,9 +43,7 @@ public sealed partial class MonzeBot
     private Task EnqueueWelcomeAsync(AddClanUserEventEventData evt)
     {
         var added = (AddClanUserEventResponse)evt;
-        var joinedAt = added.User.CreateTimeSecond > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(added.User.CreateTimeSecond)
-            : _time.GetUtcNow();
+        var joinedAt = _time.GetUtcNow();
         var item = new WelcomeIngressItem(
             added.ClanId,
             added.User.UserId,

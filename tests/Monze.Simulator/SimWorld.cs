@@ -67,13 +67,16 @@ public sealed class SimWorld
     }
 
     /// <summary>Adds or replaces a user account.</summary>
-    public SimWorld User(long id, string username, string? displayName = null, bool isBot = false, string? avatar = null)
+    public SimWorld User(long id, string username, string? displayName = null, bool isBot = false, string? avatar = null, DateTimeOffset? createdAt = null)
     {
         RequirePositive(id, nameof(id));
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         lock (_gate)
         {
-            _users[id] = new SimUser(id, username, displayName ?? username, isBot, avatar ?? string.Empty);
+            _users[id] = new SimUser(id, username, displayName ?? username, isBot, avatar ?? string.Empty)
+            {
+                CreatedAt = createdAt ?? SimUser.DefaultCreatedAt
+            };
         }
 
         return this;

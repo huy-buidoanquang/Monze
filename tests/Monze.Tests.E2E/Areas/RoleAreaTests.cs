@@ -115,6 +115,35 @@ public sealed class RoleAreaTests
 
     [DbFact]
     [Req("REQ-ROLE-002")]
+    [Covers("cmd:role")]
+    public async Task A_joiner_with_an_old_account_gets_no_tenure_role()
+    {
+        const long OldAccountId = 1_840_000_000_000_000_297L;
+        await using var host = await E2EActions.StartAsync("role_old_account");
+        host.World.User(OldAccountId, "old-account", "Old Account", createdAt: DateTimeOffset.UtcNow.AddYears(-2));
+        var mark = await E2EOracles.MarkAsync(host);
+        var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role tenure Veteran");
+        var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
+
+        var join = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, OldAccountId);
+        await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Welcome event ignored because welcome is disabled", StringComparison.Ordinal), 1);
+        var joinedSecondsAgo = await host.ScalarAsync<long>(
+            "SELECT extract(epoch FROM now() - joined_at)::bigint FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user;",
+            ("clan", ClanId),
+            ("user", OldAccountId));
+        Assert.True(joinedSecondsAgo < 300, $"joined_at is {joinedSecondsAgo} s old, so it is not the join time");
+
+        await ScanQuietAsync(host);
+        Assert.DoesNotContain(
+            host.Recorder.Since(join.Sequence),
+            static action => action.Kind == SimActionKind.RoleAssignment && action.AddedUserIds.Contains(OldAccountId));
+        Assert.Empty(await GrantsAsync(host, VeteranRoleId));
+    }
+
+    [DbFact]
+    [Req("REQ-ROLE-002")]
     [Covers("msg:RoleAssignFailed")]
     public async Task A_failed_role_update_grants_nothing_and_the_next_scan_retries()
     {

@@ -6,4 +6,10 @@ public sealed record SimUser(
     string Username,
     string DisplayName,
     bool IsBot,
-    string Avatar);
+    string Avatar)
+{
+    public static readonly DateTimeOffset DefaultCreatedAt = new(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>When the account was created; Mezon sends it as the profile's create_time_second.</summary>
+    public DateTimeOffset CreatedAt { get; init; } = DefaultCreatedAt;
+}

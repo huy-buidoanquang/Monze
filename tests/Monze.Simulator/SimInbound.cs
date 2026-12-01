@@ -217,7 +217,7 @@ public sealed class SimInbound
             Avatar = user.Avatar,
             IsBot = user.IsBot,
             Online = true,
-            CreateTimeSecond = (uint)member.JoinedAt.ToUnixTimeSeconds()
+            CreateTimeSecond = (uint)user.CreatedAt.ToUnixTimeSeconds()
         };
         profile.JoinedClans.Add(clanId);
         var botId = World.Bot.Id;
