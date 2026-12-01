@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Mezon.Net.Client;
 using Mezon.Net.Core;
@@ -104,12 +105,29 @@ public sealed partial class MonzeBot
     {
         content = MessageFrameBudget.Fit(content);
         var isInteractive = HasInteractiveComponents(content);
-        var response = isInteractive
-            ? await context.Channel.SendEphemeralAsync(content, context.Author.Id)
-            : await ReplyWithinFrameAsync(context, content);
+        long requestedMessageId = 0;
+        ChannelMessageAckResponse response;
+        if (isInteractive)
+        {
+            requestedMessageId = AllocateEphemeralMessageId(context.Message.Id);
+            response = await context.Channel.SendEphemeralAsync(
+                content,
+                context.Author.Id,
+                messageId: requestedMessageId);
+        }
+        else
+        {
+            response = await ReplyWithinFrameAsync(context, content);
+        }
+
         var messageId = TryReadMessageId(response);
         if (isInteractive)
         {
+            if (messageId <= 0)
+            {
+                messageId = requestedMessageId;
+            }
+
             _logger.LogDebug(
                 "Private interaction response tracked. Clan={ClanId}, Channel={ChannelId}, Message={MessageId}, User={UserId}.",
                 context.Channel.ClanId,
@@ -124,6 +142,32 @@ public sealed partial class MonzeBot
         }
 
         return messageId;
+    }
+
+    internal static long AllocateEphemeralMessageId(long anchorMessageId)
+    {
+        const long StepMask = (1L << 10) - 1;
+        const long SequenceUnit = 1L << 22;
+        const long SequenceMask = SequenceUnit - 1;
+        if (anchorMessageId > 0 && (anchorMessageId & StepMask) == 0)
+        {
+            var nextSequenceStart = (anchorMessageId & ~SequenceMask) + SequenceUnit;
+            var available = nextSequenceStart - anchorMessageId;
+            if (available > 2)
+            {
+                var limit = (int)Math.Min(available - 1, 0x200000L);
+                var candidate = (anchorMessageId + RandomNumberGenerator.GetInt32(1, limit)) | 1L;
+                if (candidate < nextSequenceStart)
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        const long FallbackBase = 2_200_000_000_000_000_000L;
+        var high = (long)RandomNumberGenerator.GetInt32(0, int.MaxValue);
+        var low = RandomNumberGenerator.GetInt32(1, 65536);
+        return (FallbackBase + (high << 16) + low) | 1L;
     }
 
     private async Task<long> UpdateCommandAsync(

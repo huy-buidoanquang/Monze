@@ -226,21 +226,24 @@ public sealed partial class SimTransporter
         long messageId;
         if (kind == SimActionKind.SendEphemeral)
         {
-            messageId = send.Id != 0 ? send.Id : World.NextId();
-            World.StoreMessage(new SimMessage(
-                messageId,
-                channel!.ClanId,
-                channel.Id,
-                BotId,
-                send.Content,
-                EphemeralSend,
-                World.Time.GetUtcNow(),
-                null,
-                draft.MentionUserIds,
-                send.MentionEveryone,
-                receivers[0],
-                0,
-                false));
+            messageId = send.Id;
+            if (messageId > 0)
+            {
+                World.StoreMessage(new SimMessage(
+                    messageId,
+                    channel!.ClanId,
+                    channel.Id,
+                    BotId,
+                    send.Content,
+                    EphemeralSend,
+                    World.Time.GetUtcNow(),
+                    null,
+                    draft.MentionUserIds,
+                    send.MentionEveryone,
+                    receivers[0],
+                    0,
+                    false));
+            }
         }
         else
         {
@@ -267,7 +270,7 @@ public sealed partial class SimTransporter
         }
 
         _simulator.Recorder.Record(draft with { MessageId = messageId, Fault = fault?.Kind });
-        return Ack(AckEnvelope(cid, messageId, channel.Id));
+        return Ack(EphemeralEchoEnvelope(cid, channel!.ClanId, channel.Id, messageId, send.Code, send.Content));
     }
 
     private Reply ChannelMessageRemove(int cid, ChannelMessageRemove remove, SimFault? fault)
@@ -368,6 +371,21 @@ public sealed partial class SimTransporter
             Cid = cid,
             // mezon-api channelMessageSend / sendEphemeralMessageToBot fill only these two fields.
             ChannelMessageAck = new ChannelMessageAck { MessageId = messageId, ChannelId = channelId }
+        };
+
+    private Envelope EphemeralEchoEnvelope(int cid, long clanId, long channelId, long messageId, int code, string content)
+        => new()
+        {
+            Cid = cid,
+            ChannelMessage = new Mezon.Net.Internal.Api.ChannelMessage
+            {
+                ClanId = clanId,
+                ChannelId = channelId,
+                MessageId = messageId,
+                Code = code,
+                SenderId = BotId,
+                Content = content,
+            }
         };
 
     private static Reply Ack(Envelope envelope, Action? after = null)

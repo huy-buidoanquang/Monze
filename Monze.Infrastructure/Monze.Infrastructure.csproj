@@ -6,9 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Monze.Application\Monze.Application.csproj" />
-    <PackageReference Include="Mezon.Net.Sdk" Version="2.1.0" />
-    <PackageReference Include="Mezon.Net.Sdk.Caching.Redis" Version="2.1.0" />
-    <PackageReference Include="Mezon.Net.Sdk.Caching.Sqlite" Version="2.1.0" />
+    <PackageReference Include="Mezon.Net.Sdk" Version="2.1.1" />
+    <PackageReference Include="Mezon.Net.Sdk.Caching.Redis" Version="2.1.1" />
+    <PackageReference Include="Mezon.Net.Sdk.Caching.Sqlite" Version="2.1.1" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
