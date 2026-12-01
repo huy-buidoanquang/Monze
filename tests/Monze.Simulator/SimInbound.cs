@@ -26,14 +26,19 @@ public sealed class SimInbound
 
     private SimWorld World => _simulator.World;
 
-    /// <summary>A member writes <paramref name="text"/> in a channel, optionally replying and mentioning users.</summary>
+    /// <summary>
+    /// A member writes <paramref name="text"/> in a channel, optionally replying and mentioning users.
+    /// <paramref name="forgeReference"/> edits the reply reference the way a modified client can:
+    /// the server copies the sender's reference fields unchecked.
+    /// </summary>
     public Task<SimPush> SayAsync(
         long clanId,
         long channelId,
         long userId,
         string text,
         long? replyTo = null,
-        IReadOnlyList<long>? mentions = null)
+        IReadOnlyList<long>? mentions = null,
+        Action<MessageRef>? forgeReference = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var channel = RequireChannel(clanId, channelId);
@@ -80,6 +85,13 @@ public sealed class SimInbound
             }
 
             proto.Mentions = list.ToByteString();
+        }
+
+        if (forgeReference is not null && !proto.References.IsEmpty)
+        {
+            var references = MessageRefList.Parser.ParseFrom(proto.References);
+            forgeReference(references.Refs[0]);
+            proto.References = references.ToByteString();
         }
 
         return _simulator.PushAsync(

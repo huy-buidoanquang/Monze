@@ -81,4 +81,64 @@ public sealed class AvatarAreaTests
         Assert.Equal(MemberAvatar, embed.Image?.Url);
         Assert.Contains(MonzeMessages.AvatarReplyRequired, E2EContent.Visible(E2EActions.NewMessageAfter(host, replyMissing, GeneralId)));
     }
+
+    /// <summary>
+    /// A reply's reference (sender id, names, avatar) is filled in by the
+    /// replying client and copied by the server unchecked. Where Monze keeps
+    /// the channel's history, the command takes the sender from it; elsewhere
+    /// it shows only the stored profile of the claimed sender. It never shows
+    /// the reference's names or avatar and writes no profile, so a member who
+    /// left stays gone.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-AVA-001")]
+    public async Task Avatar_reply_message_ignores_a_forged_reference_and_writes_no_profile()
+    {
+        const string ForgedNick = "Chủ clan";
+        const string ForgedAvatar = "https://forged.example.test/owner.png";
+        await using var host = await E2EActions.StartAsync("avatar_forged_reply");
+        await host.ScalarAsync<int>(
+            "INSERT INTO channel_policy(clan_id, channel_id, persist_messages) VALUES (@clan, @channel, TRUE) RETURNING 1;",
+            ("clan", ClanId),
+            ("channel", GeneralId));
+        await host.Inbound.UserAddedAsync(ClanId, Member2Id);
+        await host.Inbound.UserRemovedAsync(ClanId, Member2Id);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;", ("clan", ClanId), ("user", Member2Id)) == 1,
+            "member2 to be recorded as gone");
+        var mark = await E2EOracles.MarkAsync(host);
+
+        var kept = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, GeneralId, MemberId, "chào mọi người"));
+        var forgedKept = await E2EActions.CommandAsync(host, GeneralId, AdminId, "*avatar reply message", replyTo: kept.MessageId, forgeReference: Forge);
+        var notKept = await E2EActions.IgnoredAsync(host, () => host.Inbound.SayAsync(ClanId, LobbyId, MemberId, "chào sảnh"));
+        var forgedNotKept = await E2EActions.CommandAsync(host, LobbyId, AdminId, "*avatar reply message", replyTo: notKept.MessageId, forgeReference: Forge);
+
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
+            (kept, ResponseKind.None),
+            (forgedKept, ResponseKind.Reply),
+            (notKept, ResponseKind.None),
+            (forgedNotKept, ResponseKind.Reply)));
+        var embed = Assert.Single(E2EContent.Parse(E2EActions.NewMessageAfter(host, forgedKept, GeneralId)).Embeds!);
+        Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
+        Assert.Equal(MemberAvatar, embed.Image?.Url);
+        var claimed = E2EActions.NewMessageAfter(host, forgedNotKept, LobbyId);
+        Assert.DoesNotContain(ForgedNick, E2EContent.Visible(claimed));
+        Assert.DoesNotContain(ForgedAvatar, claimed.ContentJson);
+        Assert.Equal(0L, await host.ScalarAsync<long>(
+            "SELECT count(*) FROM clan_user_profile WHERE clan_nick = @nick OR avatar_url = @avatar;",
+            ("nick", ForgedNick),
+            ("avatar", ForgedAvatar)));
+        Assert.Equal(1L, await host.ScalarAsync<long>(
+            "SELECT count(*) FROM clan_user_profile WHERE clan_id = @clan AND user_id = @user AND left_at IS NOT NULL;",
+            ("clan", ClanId),
+            ("user", Member2Id)));
+
+        static void Forge(Mezon.Net.Internal.Api.MessageRef reference)
+        {
+            reference.MessageSenderId = Member2Id;
+            reference.MessageSenderClanNick = ForgedNick;
+            reference.MessageSenderAvatar = ForgedAvatar;
+        }
+    }
 }
