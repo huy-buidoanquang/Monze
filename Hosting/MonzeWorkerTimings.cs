@@ -17,7 +17,8 @@ public sealed record MonzeWorkerTimings(
     TimeSpan MessageGapRetryBase,
     TimeSpan AgentScopeRetryBase,
     TimeSpan UncertainMarkTimeout,
-    TimeSpan OutboxReconcileInterval)
+    TimeSpan OutboxReconcileInterval,
+    TimeSpan ObservedMessageRetention)
 {
     public static MonzeWorkerTimings From(IConfiguration configuration)
         => new(
@@ -36,5 +37,6 @@ public sealed record MonzeWorkerTimings(
             MessageGapRetryBase: TimeSpan.FromMilliseconds(100),
             AgentScopeRetryBase: TimeSpan.FromMilliseconds(250),
             UncertainMarkTimeout: TimeSpan.FromSeconds(5),
-            OutboxReconcileInterval: TimeSpan.FromSeconds(15));
+            OutboxReconcileInterval: TimeSpan.FromSeconds(15),
+            ObservedMessageRetention: TimeSpan.FromDays(1));
 }

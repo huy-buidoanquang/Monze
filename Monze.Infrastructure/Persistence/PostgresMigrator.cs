@@ -165,7 +165,7 @@ public static class PostgresMigrator
 
     private static async Task Execute(NpgsqlConnection connection, string sql, NpgsqlTransaction? tx, CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand(sql, connection, tx);
+        await using var command = new NpgsqlCommand(sql, connection, tx) { CommandTimeout = 0 };
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

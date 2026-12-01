@@ -1,6 +1,7 @@
 using Monze.Domain;
 using Monze.Infrastructure.Persistence;
 using Monze.Testing;
+using Npgsql;
 using Xunit;
 
 namespace Monze.Tests.Repositories;
@@ -160,6 +161,42 @@ public sealed class OutboxReconciliationRepositoryTests
         await repository.RenewOutboxLeasesAsync(new Dictionary<long, string> { [waiting] = "stale" }, CancellationToken.None);
         Assert.Equal(1, await db.CountAsync("SELECT count(*) FROM outbox_delivery WHERE id = @id AND locked_until < now() + interval '5 seconds';", ("id", waiting)));
         await db.AssertTransitionsAsync();
+    }
+
+    /// <summary>
+    /// Reconciliation looks up sent outbox rows by their Mezon message id from
+    /// inside the delivery loop. Without an index that read scanned the whole
+    /// outbox_delivery table, which is never cleaned.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-OUT-001")]
+    public async Task The_recorded_message_lookup_uses_the_external_message_index()
+    {
+        await using var db = await AuditedDatabase.CreateAsync("reconcile_index");
+        await using var connection = await db.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var noSeqScan = new NpgsqlCommand("SET LOCAL enable_seqscan = off;", connection, transaction))
+        {
+            await noSeqScan.ExecuteNonQueryAsync();
+        }
+
+        await using var explain = new NpgsqlCommand(
+            "EXPLAIN SELECT external_message_id FROM outbox_delivery WHERE external_message_id = ANY(@ids);",
+            connection,
+            transaction);
+        explain.Parameters.AddWithValue("ids", new long[] { 1, 2, 3 });
+        var plan = new List<string>();
+        await using (var reader = await explain.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                plan.Add(reader.GetString(0));
+            }
+        }
+
+        Assert.True(
+            plan.Any(static line => line.Contains("ix_outbox_delivery_external_message", StringComparison.Ordinal)),
+            string.Join(Environment.NewLine, plan));
     }
 
     [DbFact]

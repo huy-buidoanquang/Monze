@@ -221,7 +221,7 @@ public static class ChaosScenarios
 
             // The jump is ~170 days; a 30-day inbox retention would purge every inbox row
             // on the next maintenance pass and hide the DST behaviour behind that effect.
-            Timings = static timings => timings with { InboxRetention = TimeSpan.FromDays(400) }
+            Timings = static timings => timings with { InboxRetention = TimeSpan.FromDays(400), ObservedMessageRetention = TimeSpan.FromDays(400) }
         },
 
         // Process and events

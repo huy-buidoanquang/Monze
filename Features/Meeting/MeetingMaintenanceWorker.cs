@@ -51,7 +51,7 @@ public sealed class MeetingMaintenanceWorker(
 
                 if (now >= nextObservedOutboxPurge)
                 {
-                    await outbox.PurgeObservedMessagesAsync(now - timings.InboxRetention, stoppingToken);
+                    await outbox.PurgeObservedMessagesAsync(now - timings.ObservedMessageRetention, stoppingToken);
                     nextObservedOutboxPurge = now + timings.InboxPurgeInterval;
                 }
             }

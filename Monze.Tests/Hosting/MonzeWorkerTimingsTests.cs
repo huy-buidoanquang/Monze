@@ -23,7 +23,8 @@ public sealed class MonzeWorkerTimingsTests
                 MessageGapRetryBase: TimeSpan.FromMilliseconds(100),
                 AgentScopeRetryBase: TimeSpan.FromMilliseconds(250),
                 UncertainMarkTimeout: TimeSpan.FromSeconds(5),
-                OutboxReconcileInterval: TimeSpan.FromSeconds(15)),
+                OutboxReconcileInterval: TimeSpan.FromSeconds(15),
+                ObservedMessageRetention: TimeSpan.FromDays(1)),
             timings);
     }
 

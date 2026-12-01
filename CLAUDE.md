@@ -61,7 +61,7 @@ The solution `Monze.slnx` targets net10.0 throughout.
 ### Projects
 - **`Monze.Domain`:** domain values, parsers, rules and calculations. It must not reference PostgreSQL, Redis, Mezon.Net or hosting; today it references nothing.
 - **`Monze.Application`:** use cases, service orchestration, command outcomes, ports and business policies. It references only Domain.
-- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 30 embedded SQL files (`001`–`030`, including `029_clan_member_roster.sql` and `030_outbox_observed_message.sql`), each checked by SHA256 and applied under `pg_advisory_lock`.
+- **`Monze.Infrastructure`:** PostgreSQL repositories, the Redis cache, external HTTP clients, persistence adapters and migrations. The migrations are 31 embedded SQL files (`001`–`031`, including `029_clan_member_roster.sql`, `030_outbox_observed_message.sql` and `031_outbox_external_message_index.sql`), each checked by SHA256 and applied under `pg_advisory_lock`.
 - **`Monze.csproj` (root project):** the Generic Host, Mezon.Net event adapters, bounded workers and runtime composition.
   - `Hosting/`: the `MonzeBot` partial classes for connection, ingress, inboxes, outbox and routing.
   - `Features/`: Ai, Avatar, Meeting, Roles and Welcome.

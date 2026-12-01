@@ -26,6 +26,41 @@ public sealed class OutboxWorkflowTests(ITestOutputHelper output)
     private const string SocketWarning = "Mezon socket disconnected";
     private const string ReconcileWarning = "reconciliation could not read the channel";
 
+    /// <summary>
+    /// Every message Monze sends is kept to reconcile uncertain deliveries,
+    /// which look back only a minute before the send. They were kept for 30
+    /// days, about 17 million rows a day at 200 messages a second; they are
+    /// now kept for one day.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-OUT-001")]
+    public async Task Observed_bot_messages_are_kept_for_one_day()
+    {
+        await using var host = await E2EActions.StartAsync("wf_observed_retention", timings: static timings => timings with { InboxPurgeInterval = TimeSpan.FromSeconds(1) });
+        await host.ScalarAsync<int>(
+            """
+            INSERT INTO outbox_observed_message(clan_id, channel_id, message_id, canonical_content, created_at_unix, observed_at)
+            VALUES (@clan, @channel, 1, '{"t":"hai ngày trước"}', 0, now() - interval '2 days'),
+                   (@clan, @channel, 2, '{"t":"hai giờ trước"}', 0, now() - interval '2 hours')
+            RETURNING 1;
+            """,
+            ("clan", ClanId),
+            ("channel", GeneralId));
+
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await ObservedAsync(host, 1) == 0,
+            "the two-day-old observed message to be purged");
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        Assert.Equal(1L, await ObservedAsync(host, 2));
+
+        static Task<long> ObservedAsync(MonzeE2EHost host, long messageId)
+            => host.ScalarAsync<long>(
+                "SELECT count(*) FROM outbox_observed_message WHERE channel_id = @channel AND message_id = @message;",
+                ("channel", GeneralId),
+                ("message", messageId));
+    }
+
     [DbFact]
     [Req("REQ-OUT-001")]
     public async Task A_dropped_ack_is_reconciled_as_sent_and_never_resent()
