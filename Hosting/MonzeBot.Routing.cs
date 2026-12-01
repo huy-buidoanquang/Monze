@@ -222,6 +222,20 @@ public sealed partial class MonzeBot
             context.Interaction.MessageId,
             context.User.Id,
             customId);
+        if (!_commandRateLimiter.TryAcquire(
+                context.Channel.ClanId,
+                context.User.Id,
+                customId == MeetingButtonId.StartNow ? MonzeCommandNames.Meeting : MonzeCommandNames.Unknown,
+                out _))
+        {
+            _logger.LogDebug(
+                "Private button click dropped by the rate limiter. Channel={ChannelId}, User={UserId}, CustomId={CustomId}.",
+                context.Channel.Id,
+                context.User.Id,
+                customId);
+            return;
+        }
+
         await handler(context).ConfigureAwait(false);
     }
 }

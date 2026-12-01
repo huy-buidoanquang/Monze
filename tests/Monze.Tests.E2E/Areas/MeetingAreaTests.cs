@@ -193,6 +193,33 @@ public sealed class MeetingAreaTests
     }
 
     /// <summary>
+    /// Buttons skipped the command rate limiter: with every voice room busy,
+    /// each press of "Bắt đầu ngay" looked for a room through Mezon again.
+    /// The button now shares the window of "*meeting", and every other button
+    /// shares the member's general window; a press past it is dropped.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-RL-001")]
+    public async Task Pressing_start_now_again_and_again_is_rate_limited_like_the_command()
+    {
+        var world = AreaWorld.Create();
+        world.JoinVoice(VoiceId, Member2Id);
+        await using var host = await E2EActions.StartAsync("meeting_button_rate", world, configuration: new Dictionary<string, string?> { ["Monze:RateLimit:MeetingLimit"] = "2" });
+        var list = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*meeting");
+        var card = E2EActions.NewMessageAfter(host, list, GeneralId).MessageId;
+        var presses = await E2EOracles.MarkAsync(host);
+        for (var i = 0; i < 5; i++)
+        {
+            await E2EActions.ClickAsync(host, GeneralId, card, MemberId, MeetingButtonId.StartNow);
+        }
+
+        await host.Recorder.WaitForQuietAsync(TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(5));
+        var answered = host.Recorder.Since(presses.Sequence).Where(action => action.Kind == SimActionKind.UpdateEphemeral && action.MessageId == card).ToList();
+        Assert.Contains(MonzeMessages.NoVoiceRoom, E2EContent.Visible(Assert.Single(answered)));
+        Assert.Equal(4, host.Logs.Entries.Count(static entry => entry.Message.StartsWith("Private button click dropped by the rate limiter", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
     /// The form used to be submitted by joining its fields into "*meeting"
     /// arguments, so a name holding a command word, a frequency or a date was
     /// parsed as part of the schedule and the form only showed help.
