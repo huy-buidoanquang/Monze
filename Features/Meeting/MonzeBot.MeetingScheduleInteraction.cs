@@ -2,6 +2,7 @@ using Mezon.Net.Sdk.Interactions;
 using Mezon.Net.Client;
 using Microsoft.Extensions.Logging;
 using Monze.Application;
+using Monze.Domain;
 using Monze.Ui;
 
 namespace Monze;
@@ -71,28 +72,20 @@ public sealed partial class MonzeBot
                 time,
                 kind);
 
-            lease = await TryClaimInteractionAsync(context, MeetingButtonId.ScheduleSubmit);
+            lease = await TryClaimInteractionAsync(context, button.CustomId);
             if (lease is null)
             {
                 return;
             }
 
-            var nameParts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var args = new List<string>(nameParts.Length + 3);
-            args.AddRange(nameParts);
-            args.Add(date);
-            args.Add(time);
-            args.Add(kind.ToString().ToLowerInvariant());
-
-            var outcome = await _app.HandleMeetingAsync(
+            var outcome = await _app.ScheduleMeetingAsync(
                 context.Channel.ClanId,
                 context.Channel.Id,
                 context.User.Id,
-                args,
-                static _ => Task.FromResult<MeetingVoiceCandidate?>(null),
+                new MeetingRequest(kind, name, $"{date} {time}", null),
                 context.CancellationToken);
             _logger.LogInformation("Meeting schedule command completed. Title={Title}", outcome.Title);
-            if (outcome.Tone != MonzeTone.Ok)
+            if (outcome.QuickMeetingScheduleId is null)
             {
                 await ReleaseInteractionAsync(lease.Value, context.CancellationToken);
                 lease = null;

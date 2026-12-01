@@ -261,7 +261,7 @@ public static partial class MonzeMessageBuilder
                 placeholder: "Chọn tần suất")));
 
         var actions = new ButtonBuilder()
-            .AddButton(MeetingButtonId.ScheduleSubmit, "Lưu lịch", style: (int)MessageButtonStyle.Success)
+            .AddButton(MeetingButtonId.ScheduleSubmitPrefix + Guid.NewGuid().ToString("N"), "Lưu lịch", style: (int)MessageButtonStyle.Success)
             .AddButton(MeetingButtonId.ScheduleCancel, "Huỷ", style: (int)MessageButtonStyle.Danger)
             .BuildComponents();
         return BuildWithRows(

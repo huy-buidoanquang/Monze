@@ -5,7 +5,7 @@ public static class MeetingButtonId
     public const string Refresh = "monze_meeting_refresh";
     public const string StartNow = "monze_meeting_now";
     public const string Schedule = "monze_meeting_schedule";
-    public const string ScheduleSubmit = "monze_meeting_schedule_submit";
+    public const string ScheduleSubmitPrefix = "monze_meeting_schedule_submit:";
     public const string ScheduleCancel = "monze_meeting_schedule_cancel";
     public const string ScheduleName = "monze_meeting_schedule_name";
     public const string ScheduleDate = "monze_meeting_schedule_date";

@@ -105,7 +105,7 @@ public sealed partial class MonzeBot
             HandleMeetingScheduleFormAsync);
         RegisterPrivateButton(
             interactions,
-            MeetingButtonId.ScheduleSubmit,
+            MeetingButtonId.ScheduleSubmitPrefix + "*",
             HandleMeetingScheduleSubmitAsync);
         RegisterPrivateButton(
             interactions,
