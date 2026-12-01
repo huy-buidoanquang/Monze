@@ -364,6 +364,10 @@ public sealed partial class MonzeBot : BackgroundService
                 1,
                 100),
             SocketHandlerTimeoutInMilliseconds = null,
+            CacheCapacity = Math.Clamp(
+                configuration.GetValue("Mezon:CacheCapacity", 4_096),
+                512,
+                100_000),
             MessageCacheCapacity = Math.Clamp(
                 configuration.GetValue("Mezon:MessageCacheCapacity", 16),
                 0,

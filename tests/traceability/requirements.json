@@ -311,7 +311,7 @@
       "area": "hosting",
       "title": "Tuỳ chọn client Mezon: gateway, transport, rate limit có clamp",
       "legacyTestIds": [],
-      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:MessageCacheCapacity", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
+      "covers": ["cfg:Mezon:Host", "cfg:Mezon:Port", "cfg:Mezon:UseSsl", "cfg:Mezon:Transport", "cfg:Mezon:MessageCacheCapacity", "cfg:Mezon:CacheCapacity", "cfg:Mezon:RateLimit:*", "sdk:client.Options"],
       "tests": []
     },
     {

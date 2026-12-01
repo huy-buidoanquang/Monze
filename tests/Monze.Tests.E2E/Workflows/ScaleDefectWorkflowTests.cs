@@ -129,4 +129,48 @@ public sealed class ScaleDefectWorkflowTests(ITestOutputHelper output)
         Assert.DoesNotContain(host.Logs.Entries, static entry => entry.Message.StartsWith("Mezon clan discovery returned the server's cap", StringComparison.Ordinal));
         await E2EOracles.AssertInvariantsAsync(host);
     }
+
+    /// <summary>
+    /// The SDK keeps clans in an LRU cache of Mezon:CacheCapacity entries and
+    /// refetches an evicted clan only from the first ListClanDescs page. With
+    /// 700 clans joined in id order, the clans joined first fall out of a
+    /// 512-entry cache; those past the first page of 100 cannot come back,
+    /// so their commands failed.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-CONN-001")]
+    public async Task A_bot_in_700_clans_answers_commands_in_every_clan()
+    {
+        const int clans = 700;
+        const long firstClan = 1_840_000_000_500_000_000L;
+        const long firstChannel = 1_840_000_000_600_000_000L;
+        var world = new SimWorld()
+            .WithBot(BotId, "monze-area", E2ECanaries.MezonToken, "Monze")
+            .User(OwnerId, "owner", "Clan Owner");
+        for (var i = 0; i < clans; i++)
+        {
+            world.Clan(firstClan + i, $"Large Clan {i:000}", OwnerId)
+                .TextChannel(firstChannel + i, "general");
+        }
+
+        await using var host = await E2EActions.StartAsync(
+            "wf_700_clans",
+            world,
+            simulatorOptions: new MezonSimulatorOptions { SupportsClanPagination = true });
+        Assert.Equal(clans, Assert.Single(host.OwnSessions).JoinedClans.Count);
+        var mark = await E2EOracles.MarkAsync(host);
+        var commands = new List<(SimPush Command, long Channel)>();
+        foreach (var index in new[] { 0, 150, clans - 1 })
+        {
+            commands.Add((await E2EActions.CommandAsync(host, firstChannel + index, OwnerId, "*welcome on", clanId: firstClan + index), firstChannel + index));
+        }
+
+        await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
+        {
+            Inputs = commands.Select(static item => new InputExpectation(item.Command, ResponseKind.Ephemeral)).ToList()
+        });
+        Assert.All(commands, item => Assert.Contains(
+            MonzeMessages.WelcomeEnabled,
+            E2EContent.Visible(E2EActions.NewMessageAfter(host, item.Command, item.Channel))));
+    }
 }
