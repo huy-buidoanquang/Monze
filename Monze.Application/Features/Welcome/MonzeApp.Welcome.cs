@@ -145,9 +145,7 @@ public sealed partial class MonzeApp
 
         var settings = await _welcome.GetWelcomeAsync(clanId, cancellationToken)
             ?? new WelcomeSettings(false, null, 0);
-        var draft = settings.Embed ?? new WelcomeEmbedSettings(
-            Title: "Chào mừng",
-            Description: settings.Text ?? MonzeMessages.DefaultWelcomeText);
+        var draft = settings.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
         var ticket = _welcomeDrafts.Create(clanId, channelId, settings.Enabled,
             draft, _time.GetUtcNow(), settings.Text, settings.Version);
         return new CommandOutcome

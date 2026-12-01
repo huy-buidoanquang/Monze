@@ -213,6 +213,32 @@ public sealed class WelcomeAreaTests
             ("clan", ClanId)));
 
     /// <summary>
+    /// With no embed saved, the preview put the greeting in the embed
+    /// description, while a welcome without an embed shows only a title.
+    /// Saving that preview made every newcomer read the greeting twice.
+    /// </summary>
+    [DbFact]
+    [Req("REQ-WEL-002")]
+    public async Task Saving_the_preview_of_a_welcome_without_an_embed_shows_the_greeting_once()
+    {
+        const string Greeting = "Rất vui được gặp bạn";
+        await using var host = await E2EActions.StartAsync("welcome_preview_once");
+        await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome on");
+        await E2EActions.CommandAsync(host, GeneralId, OwnerId, $"*welcome message Chào {{user}}! {Greeting}.");
+        var preview = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*monze welcome preview");
+        var previewCard = E2EActions.NewMessageAfter(host, preview, GeneralId);
+        var submit = Assert.Single(E2EContent.Buttons(previewCard), static id => id.StartsWith(MonzeButtonId.WelcomeSavePrefix, StringComparison.Ordinal));
+        var save = await E2EActions.ClickAsync(host, GeneralId, previewCard.MessageId, OwnerId, submit);
+        Assert.Contains(MonzeMessages.WelcomeEmbedSaved, E2EContent.Visible(E2EActions.LastUpdateAfter(host, save, previewCard.MessageId)));
+
+        var join = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        var welcome = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.SendMessage && action.ChannelId == LobbyId, E2EOracles.Timeout, join.Sequence);
+        var visible = E2EContent.Visible(welcome);
+        Assert.Equal(1, (visible.Length - visible.Replace(Greeting, string.Empty, StringComparison.Ordinal).Length) / Greeting.Length);
+    }
+
+    /// <summary>
     /// A leave used to be written straight from the SDK callback while joins
     /// waited in the welcome lane, so a leave right after a join that was
     /// still queued found no row, and the join then recorded the member as

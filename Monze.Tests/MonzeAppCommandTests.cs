@@ -180,6 +180,24 @@ public sealed class MonzeAppCommandTests
         Assert.Equal(1, dependencies.WelcomeConfigurationWrites);
     }
 
+    /// <summary>
+    /// A welcome without an embed is sent with a title only; the preview's
+    /// draft used to put the greeting in the description, so saving it
+    /// showed the greeting twice.
+    /// </summary>
+    [Fact]
+    [Req("REQ-WEL-002")]
+    public async Task Welcome_preview_without_a_saved_embed_drafts_a_title_only_embed()
+    {
+        var dependencies = new MonzeAppTestDependencies { IsAdmin = true, WelcomeSettings = new WelcomeSettings(true, "Chào {user}", 3) };
+        var app = dependencies.CreateApp();
+
+        var preview = await app.GetWelcomePreviewAsync(ClanId, UserId, CancellationToken.None, ChannelId);
+
+        Assert.Equal(new WelcomeEmbedSettings(Title: "Chào mừng"), preview.WelcomeDraft);
+        Assert.Equal("Chào {user}", preview.Text);
+    }
+
     [Fact]
     public async Task Welcome_draft_claim_is_released_when_the_repository_rejects_the_write()
     {
