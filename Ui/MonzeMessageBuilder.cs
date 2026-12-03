@@ -280,11 +280,7 @@ public static partial class MonzeMessageBuilder
             .SetColor(color)
             .SetTitle(title)
             .SetFooter(ResolveFooter(title));
-
-        foreach (var field in fields)
-        {
-            embedBuilder.AddFieldValue(field);
-        }
+        AddBody(embedBuilder, fields);
 
         var contentBuilder = new MessageContentBuilder().AddEmbed(embedBuilder.Build());
         if (components is not null)
@@ -305,10 +301,7 @@ public static partial class MonzeMessageBuilder
             .SetColor(color)
             .SetTitle(title)
             .SetFooter(ResolveFooter(title));
-        foreach (var field in fields)
-        {
-            embedBuilder.AddFieldValue(field);
-        }
+        AddBody(embedBuilder, fields);
 
         var contentBuilder = new MessageContentBuilder().AddEmbed(embedBuilder.Build());
         for (var i = 0; i < rows.Count; i++)
@@ -317,5 +310,24 @@ public static partial class MonzeMessageBuilder
         }
 
         return contentBuilder.Build();
+    }
+
+    private static void AddBody(MessageEmbedBuilder embedBuilder, IReadOnlyList<MessageEmbedField> fields)
+    {
+        var start = 0;
+        if (fields.Count > 0
+            && string.IsNullOrEmpty(fields[0].Name)
+            && !string.IsNullOrEmpty(fields[0].Value)
+            && fields[0].Input is null
+            && fields[0].Buttons is not { Count: > 0 })
+        {
+            embedBuilder.SetDescription(fields[0].Value);
+            start = 1;
+        }
+
+        for (var i = start; i < fields.Count; i++)
+        {
+            embedBuilder.AddFieldValue(fields[i]);
+        }
     }
 }

@@ -49,7 +49,7 @@ public sealed class CommandRoutingAreaTests
         });
         var hint = E2EContent.Parse(unknownCard);
         Assert.Equal(MonzeMessages.TitleMonze, hint.Embeds![0].Title);
-        Assert.Equal(MonzeMessages.UnknownCommand(MonzeCommandOptions.Default), hint.Embeds![0].Fields![0].Value);
+        Assert.Equal(MonzeMessages.UnknownCommand(MonzeCommandOptions.Default), hint.Embeds![0].Description);
         Assert.Contains(MonzeButtonId.HelpHome, E2EContent.Buttons(unknownCard));
         Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.LastUpdateAfter(host, openHelp, unknownCard.MessageId)).Embeds![0].Title);
     }

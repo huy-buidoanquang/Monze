@@ -42,6 +42,6 @@ public sealed class RateLimitAreaTests
             (again, ResponseKind.Ephemeral)));
         var answer = E2EActions.NewMessageAfter(host, limited, GeneralId);
         Assert.Equal(MonzeMessages.TitleRateLimited, E2EContent.Parse(answer).Embeds![0].Title);
-        Assert.StartsWith("Bạn thao tác quá nhanh. Hãy thử lại sau ", E2EContent.Parse(answer).Embeds![0].Fields![0].Value, StringComparison.Ordinal);
+        Assert.StartsWith("Bạn thao tác quá nhanh. Hãy thử lại sau ", E2EContent.Parse(answer).Embeds![0].Description, StringComparison.Ordinal);
     }
 }

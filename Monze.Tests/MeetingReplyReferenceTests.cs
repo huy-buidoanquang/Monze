@@ -56,7 +56,7 @@ public sealed class MeetingReplyReferenceTests
         Assert.Null(content.Text);
         Assert.Contains(
             "Đang tóm tắt",
-            Assert.Single(Assert.Single(content.Embeds!).Fields!).Value,
+            Assert.Single(content.Embeds!).Description,
             StringComparison.Ordinal);
     }
 
