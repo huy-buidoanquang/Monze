@@ -218,7 +218,7 @@ public sealed class AiWorkflowTests
         Assert.All(parts, static part => Assert.True(
             System.Text.Encoding.UTF8.GetByteCount(part.ContentJson ?? string.Empty) <= Monze.Ui.MessageFrameBudget.ContentBytes,
             $"part #{part.Sequence} has {System.Text.Encoding.UTF8.GetByteCount(part.ContentJson ?? string.Empty)} bytes"));
-        Assert.Equal(answer, string.Join(" ", parts.Select(static part => E2EContent.Parse(part).Embeds![0].Fields![0].Value)));
+        Assert.Equal(answer, string.Join(" ", parts.Select(static part => E2EContent.Parse(part).Embeds![0].Description)));
     }
 
     /// <summary>The final state of the command's loading card.</summary>
