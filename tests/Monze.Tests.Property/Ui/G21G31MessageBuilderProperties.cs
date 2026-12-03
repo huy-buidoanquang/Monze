@@ -138,13 +138,13 @@ public sealed class G21G31MessageBuilderProperties
                             fieldCount - 1,
                             ids.Count(static id => id.StartsWith(MonzeButtonId.SetupRemovePrefix, StringComparison.Ordinal)),
                             outcome.SetupDashboard!.Delegates.Count),
-                    "welcome-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.WelcomeSettings) && !ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    "role-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.RoleRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    "setup-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.SetupRefresh) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    "meeting-quick" => title == OutcomeTitle && ids.Contains(MeetingButtonId.CancelFor(outcome.QuickMeetingScheduleId!.Value)) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    "help-buttons" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    "quick-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpHome) && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0)),
-                    _ => title == OutcomeTitle && ids.Count == 0 && fieldCount == Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0))
+                    "welcome-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.WelcomeSettings) && !ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == BodyFields(outcome),
+                    "role-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.RoleRefresh) && fieldCount == BodyFields(outcome),
+                    "setup-actions" => title == OutcomeTitle && ids.Contains(MonzeButtonId.SetupRefresh) && fieldCount == BodyFields(outcome),
+                    "meeting-quick" => title == OutcomeTitle && ids.Contains(MeetingButtonId.CancelFor(outcome.QuickMeetingScheduleId!.Value)) && fieldCount == BodyFields(outcome),
+                    "help-buttons" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpMeeting) && fieldCount == BodyFields(outcome),
+                    "quick-help" => title == OutcomeTitle && ids.Contains(MonzeButtonId.HelpHome) && fieldCount == BodyFields(outcome),
+                    _ => title == OutcomeTitle && ids.Count == 0 && fieldCount == BodyFields(outcome)
                 };
                 return PropertyResult.Check(correct, input, tags, () => $"title='{title}' fields={fieldCount} ids=[{string.Join(",", ids)}]");
             },
@@ -212,6 +212,13 @@ public sealed class G21G31MessageBuilderProperties
             },
             iterations: 5_000,
             declare: static ledger => ledger.Dimension("reply", "none", "same", "new"));
+    }
+
+    private static int BodyFields(CommandOutcome outcome)
+    {
+        var count = Math.Max(1, Math.Min(25, outcome.Fields?.Count ?? 0));
+        var (name, value) = outcome.Fields is { Count: > 0 } fields ? (fields[0].Name, fields[0].Value) : (string.Empty, outcome.Text);
+        return string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(value) ? count - 1 : count;
     }
 
     private static int ScheduleFields(MessageContent content)

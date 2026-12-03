@@ -277,7 +277,11 @@ public sealed class MessageFrameBudgetTests
             Assert.True(MessageFrameBudget.WireBytes(parts[i]) <= MessageFrameBudget.ContentBytes);
             var embed = JsonDocument.Parse(parts[i].ToJson()).RootElement.GetProperty("embed")[0];
             Assert.Equal($"Dịch ({i + 1}/{parts.Count})", embed.GetProperty("title").GetString());
-            texts.AddRange(embed.GetProperty("fields").EnumerateArray().Select(static field => field.GetProperty("value").GetString()!));
+            texts.Add(embed.GetProperty("description").GetString()!);
+            if (embed.TryGetProperty("fields", out var fields))
+            {
+                texts.AddRange(fields.EnumerateArray().Select(static field => field.GetProperty("value").GetString()!));
+            }
         }
 
         Assert.Equal(answer, string.Join(' ', texts.Take(parts.Count)));
