@@ -9,7 +9,7 @@ namespace Monze.Tests;
 public sealed class MonzeUiTests
 {
     [Fact]
-    public void Status_colors_are_stable_and_info_colors_are_from_palette()
+    public void Every_tone_keeps_one_color()
     {
         Assert.Equal(MonzeEmbedColors.Success, ReadColor(MonzeMessageBuilder.Card(
             new CommandOutcome { Title = "x", Text = "ok", Tone = MonzeTone.Ok }).RawJson));
@@ -25,8 +25,7 @@ public sealed class MonzeUiTests
                 new CommandOutcome { Title = "x", Text = "info", Tone = MonzeTone.Info }).RawJson));
         }
 
-        Assert.All(colors, color => Assert.True(MonzeEmbedColors.IsInformational(color)));
-        Assert.True(colors.Count > 1);
+        Assert.Single(colors);
     }
 
     [Fact]
