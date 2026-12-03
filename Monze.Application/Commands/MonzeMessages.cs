@@ -17,11 +17,11 @@ public static class MonzeMessages
     public const string WelcomeAdminOnly = "Chỉ owner hoặc admin của clan được quản lý welcome.";
     public const string OwnerOnly = "Chỉ owner của clan được thay đổi người được ủy quyền.";
     public const string NoVoiceRoom = "Không còn phòng voice trống.";
-    public const string AiNotConfigured = "Chưa cấu hình AI provider.";
-    public const string AiProviderEmpty = "Provider không trả nội dung.";
-    public const string AiBudgetExceeded = "Hết ngân sách AI trong ngày hoặc chưa bật provider.";
+    public const string AiNotConfigured = "Monze chưa được bật AI. Hãy báo người quản lý bot.";
+    public const string AiProviderEmpty = "AI chưa trả lời được lúc này. Hãy thử lại sau.";
+    public const string AiBudgetExceeded = "Clan đã dùng hết hạn mức AI hôm nay hoặc chưa được cấp hạn mức AI.";
     public const string AiInputEmpty = "Hãy nhập nội dung cần xử lý.";
-    public const string AiInputTooLong = "Nội dung AI vượt quá giới hạn cho phép của clan.";
+    public const string AiInputTooLong = "Nội dung quá dài để AI xử lý. Hãy rút ngắn rồi thử lại.";
     public const string AiHistoryWindow = "Tin nhắn được chọn đã quá một giờ. Hãy reply một tin nhắn gần đây hơn.";
     public const string AiBusy = "AI đang xử lý các yêu cầu khác. Hãy thử lại sau.";
     public const string OwnerAlreadyAdmin = "Owner đã có quyền quản trị sẵn.";

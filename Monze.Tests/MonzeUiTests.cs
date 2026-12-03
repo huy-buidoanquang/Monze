@@ -238,8 +238,7 @@ public sealed class MonzeUiTests
         var summarizing = MonzeMessageBuilder.AgentSummarizing();
         var summary = MonzeMessageBuilder.MeetingSummary("Nội dung cuộc họp.");
 
-        Assert.Contains("\"type\":6", loading.RawJson, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"type\":1", loading.RawJson, StringComparison.Ordinal);
+        Assert.Null(loading.Components);
         Assert.False(MonzeBot.HasInteractiveComponents(loading));
         Assert.False(MonzeBot.HasInteractiveComponents(avatar));
         Assert.NotNull(avatar.Components);
