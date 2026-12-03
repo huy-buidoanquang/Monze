@@ -181,17 +181,7 @@ public static partial class MonzeMessageBuilder
             components: null);
 
     public static MessageContent AiLoading(string? task = null)
-        => BuildWithRows(
-            MonzeApp.AiTitleFor(task),
-            MonzeEmbedColors.For(MonzeTone.Info),
-            [new MessageEmbedField(string.Empty, "Đang xử lý yêu cầu…")],
-            [new ButtonBuilder()
-                .AddAnimation(
-                    "monze_ai_loading",
-                    pool: ["⏳", "⌛", "⏳"],
-                    repeat: 0,
-                    duration: 900)
-                .BuildComponents()]);
+        => Card(MonzeApp.AiTitleFor(task), "Đang xử lý yêu cầu…", MonzeTone.Info);
 
     public static MessageContent Avatar(MonzeAvatarTarget target)
     {
