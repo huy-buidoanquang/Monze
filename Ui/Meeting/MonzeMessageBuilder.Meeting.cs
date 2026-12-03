@@ -12,6 +12,9 @@ public static partial class MonzeMessageBuilder
     private const string AgentWaitingText = "Mezon Agent đã vào phòng. Bản tóm tắt sẽ có sau khi cuộc họp kết thúc.";
     private const string AgentSummarizingText = "Cuộc họp đã kết thúc. Đang tóm tắt…";
 
+    private static string MeetingTitle(string? title)
+        => string.IsNullOrWhiteSpace(title) ? "Cuộc họp" : $"Cuộc họp: {title.Trim()}";
+
     public static MessageContent MeetingInvitation(
         MeetingInvitation invitation,
         string? instruction = null)
@@ -296,9 +299,6 @@ public static partial class MonzeMessageBuilder
                 MeetingScheduleKind.Weekly => "hằng tuần",
                 _ => "một lần"
             };
-
-    private static string MeetingTitle(string? title)
-        => string.IsNullOrWhiteSpace(title) ? "Cuộc họp" : $"Cuộc họp: {title.Trim()}";
 
     private static string TrimLabel(string value)
     {
