@@ -412,7 +412,7 @@ public sealed class MonzeUiTests
     {
         var raw = MonzeMessages.WelcomeSetupText();
 
-        Assert.Contains("Preview để xem trước, Submit để lưu.", raw, StringComparison.Ordinal);
+        Assert.Contains("Bấm Xem trước để xem thử, Lưu để lưu.", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("apply", raw, StringComparison.OrdinalIgnoreCase);
     }
 
