@@ -196,10 +196,10 @@ public static partial class MonzeMessageBuilder
     public static MessageContent Avatar(MonzeAvatarTarget target)
     {
         var embed = new MessageEmbedBuilder()
-            .SetTitle("Avatar")
+            .SetTitle(MonzeMessages.TitleAvatar)
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
             .AddField("Người dùng", target.Label)
-            .SetFooter("Monze · Avatar");
+            .SetFooter(ResolveFooter(MonzeMessages.TitleAvatar));
 
         var contentBuilder = new MessageContentBuilder();
         if (!string.IsNullOrWhiteSpace(target.AvatarUrl))
@@ -233,7 +233,7 @@ public static partial class MonzeMessageBuilder
             && Uri.TryCreate(url, UriKind.Absolute, out var parsed)
             && parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
 
-    private static string ResolveFooter(string? title)
+    private static string? ResolveFooter(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -247,7 +247,7 @@ public static partial class MonzeMessageBuilder
 
         if (title.Equals(MonzeMessages.TitleMonze, StringComparison.OrdinalIgnoreCase))
         {
-            return "Monze";
+            return null;
         }
 
         return $"Monze · {title.Trim()}";

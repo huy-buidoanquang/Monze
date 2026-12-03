@@ -19,7 +19,7 @@ public sealed partial class MonzeBot
         if (clanId <= 0)
         {
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
-                MonzeMessages.TitleMonze,
+                MonzeMessages.TitleAvatar,
                 MonzeMessages.UnknownClan,
                 MonzeTone.Error));
             return;
@@ -56,7 +56,7 @@ public sealed partial class MonzeBot
             if (target is null)
             {
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
-                    MonzeMessages.TitleMonze,
+                    MonzeMessages.TitleAvatar,
                     MonzeMessages.AvatarNotFound,
                     MonzeTone.Warn));
                 return;
@@ -65,7 +65,7 @@ public sealed partial class MonzeBot
             if (string.IsNullOrWhiteSpace(target.AvatarUrl))
             {
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
-                    MonzeMessages.TitleMonze,
+                    MonzeMessages.TitleAvatar,
                     MonzeMessages.AvatarUnavailable,
                     MonzeTone.Warn));
                 return;
@@ -79,7 +79,7 @@ public sealed partial class MonzeBot
         catch (InvalidOperationException ex) when (ex.Message == MonzeMessages.AvatarReplyRequired)
         {
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
-                MonzeMessages.TitleMonze,
+                MonzeMessages.TitleAvatar,
                 ex.Message,
                 MonzeTone.Warn));
         }
@@ -87,7 +87,7 @@ public sealed partial class MonzeBot
         {
             _logger.LogWarning(ex, "Avatar command failed for clan {ClanId}.", clanId);
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
-                MonzeMessages.TitleMonze,
+                MonzeMessages.TitleAvatar,
                 MonzeMessages.TemporaryFailure,
                 MonzeTone.Error));
         }

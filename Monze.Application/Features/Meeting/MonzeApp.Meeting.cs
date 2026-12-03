@@ -70,7 +70,7 @@ public sealed partial class MonzeApp
                 cancellationToken,
                 voice.Label))
         {
-            return Say(MonzeMessages.VoiceClaimConflict, tone: MonzeTone.Warn);
+            return Say(MonzeMessages.VoiceClaimConflict, title: MonzeMessages.TitleMeeting, tone: MonzeTone.Warn);
         }
 
         return new CommandOutcome

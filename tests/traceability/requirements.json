@@ -79,7 +79,7 @@
       "area": "avatar",
       "title": "Avatar thành viên qua reply/mention, cô lập theo clan",
       "legacyTestIds": ["CMD-AVATAR", "PORT-PROFILE"],
-      "covers": ["cmd:avatar", "cmd:ava", "cmd:avt", "btn:monze_avatar_*", "msg:Avatar*", "log@Features/Avatar/*", "port:IUserProfileRepository.*", "table:clan_user_profile"],
+      "covers": ["cmd:avatar", "cmd:ava", "cmd:avt", "btn:monze_avatar_*", "msg:Avatar*", "msg:TitleAvatar", "log@Features/Avatar/*", "port:IUserProfileRepository.*", "table:clan_user_profile"],
       "tests": ["AvatarFeatureTests.*", "PostgresUserProfileRepositoryTests.*"]
     },
     {

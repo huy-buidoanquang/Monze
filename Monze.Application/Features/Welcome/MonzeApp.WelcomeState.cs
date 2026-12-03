@@ -13,13 +13,13 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var version = await _welcome.SetWelcomeAsync(clanId, userId, enabled, text, cancellationToken);
         if (version == 0)
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         try
