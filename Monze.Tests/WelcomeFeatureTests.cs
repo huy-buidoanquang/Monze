@@ -18,7 +18,7 @@ public sealed class WelcomeFeatureTests
         Assert.Contains(MonzeButtonId.WelcomeImages, raw, StringComparison.Ordinal);
         Assert.Contains(MonzeButtonId.WelcomeAuthorSection, raw, StringComparison.Ordinal);
         Assert.Contains(MonzeButtonId.WelcomeAdvanced, raw, StringComparison.Ordinal);
-        Assert.Contains("Submit", raw, StringComparison.Ordinal);
+        Assert.Contains(MonzeButtonId.WelcomeSave, raw, StringComparison.Ordinal);
         Assert.Contains(MonzeButtonId.WelcomeFieldName, raw, StringComparison.Ordinal);
         Assert.Contains(MonzeButtonId.WelcomeFieldValue, raw, StringComparison.Ordinal);
     }

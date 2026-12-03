@@ -69,7 +69,7 @@ public static class MonzeMessages
     public const string DefaultWelcomeText = "Chào mừng bạn đến clan. Hãy xem kênh hướng dẫn và đọc quy định của clan.";
 
     public static string WelcomeSetupText()
-        => "Chọn nhóm để sửa. Preview để xem trước, Submit để lưu.";
+        => "Chọn nhóm để sửa. Bấm Xem trước để xem thử, Lưu để lưu.";
 
     public static string ScheduleSaved(
         string name,
@@ -103,7 +103,7 @@ public static class MonzeMessages
             : $"Dùng {options.HelpCommand} <chủ đề> để xem hướng dẫn dành cho thành viên.";
 
     public static string WelcomeDraftReady()
-        => "Mẫu đã kiểm tra. Nhấn Submit để lưu.";
+        => "Mẫu đã kiểm tra. Bấm Lưu để lưu.";
 
     public static string RateLimited(TimeSpan retryAfter)
         => $"Bạn thao tác quá nhanh. Hãy thử lại sau {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} giây.";

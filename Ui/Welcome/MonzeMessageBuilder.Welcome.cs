@@ -19,7 +19,6 @@ public static partial class MonzeMessageBuilder
         return BuildEmbedMessage(
             draft,
             components: null,
-            saveInstruction: null,
             messageText: settings.Text);
     }
 
@@ -37,7 +36,7 @@ public static partial class MonzeMessageBuilder
         {
             new(
                 "Trạng thái",
-                "Chọn Bật hoặc Tắt.",
+                current.Enabled ? "Đang bật. Không chọn thì giữ nguyên." : "Đang tắt. Không chọn thì giữ nguyên.",
                 input: new RadioMessageComponent(
                     MonzeButtonId.WelcomeStatus,
                     [
@@ -62,38 +61,38 @@ public static partial class MonzeMessageBuilder
         switch (section)
         {
             case WelcomeSetupSection.General:
-                fields.Add(InputField("Tiêu đề", "Tiêu đề embed", MonzeButtonId.WelcomeTitle, draft.Title));
-                fields.Add(InputField("Nội dung", "Nội dung chính; hỗ trợ {user}, {role:Tên}, {channel:tên-kênh}", MonzeButtonId.WelcomeDescription, draft.Description, textarea: true));
-                fields.Add(InputField("Liên kết", "Chỉ nhận URL https://", MonzeButtonId.WelcomeUrl, draft.Url));
-                fields.Add(InputField("Màu", "Mã hex, ví dụ #5865F2", MonzeButtonId.WelcomeColor, draft.Color));
+                fields.Add(InputField("Tiêu đề", "Dòng chữ đậm ở đầu lời chào.", "Chào mừng bạn mới", MonzeButtonId.WelcomeTitle, draft.Title));
+                fields.Add(InputField("Nội dung", "Dùng được {user}, {role:Tên}, {channel:tên-kênh}.", "Chào {user}! Hãy đọc {channel:quy-dinh} trước nhé.", MonzeButtonId.WelcomeDescription, draft.Description, textarea: true));
+                fields.Add(InputField("Liên kết", "Mở khi bấm vào tiêu đề. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeUrl, draft.Url));
+                fields.Add(InputField("Màu", "Màu viền, dạng mã hex.", "#5865F2", MonzeButtonId.WelcomeColor, draft.Color));
                 break;
             case WelcomeSetupSection.Images:
-                fields.Add(InputField("Ảnh nhỏ", "Thumbnail URL https://", MonzeButtonId.WelcomeThumbnail, draft.ThumbnailUrl));
-                fields.Add(InputField("Ảnh lớn", "Image URL https://", MonzeButtonId.WelcomeImage, draft.ImageUrl));
+                fields.Add(InputField("Ảnh nhỏ", "Ảnh nhỏ ở góc trên. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeThumbnail, draft.ThumbnailUrl));
+                fields.Add(InputField("Ảnh lớn", "Ảnh lớn dưới nội dung. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeImage, draft.ImageUrl));
                 break;
             case WelcomeSetupSection.Author:
-                fields.Add(InputField("Tác giả", "Tên tác giả", MonzeButtonId.WelcomeAuthor, draft.AuthorName));
-                fields.Add(InputField("Icon", "URL https://", MonzeButtonId.WelcomeAuthorIcon, draft.AuthorIconUrl));
-                fields.Add(InputField("Liên kết", "URL https://", MonzeButtonId.WelcomeAuthorUrl, draft.AuthorUrl));
+                fields.Add(InputField("Tác giả", "Tên hiện phía trên tiêu đề.", "Ban quản trị", MonzeButtonId.WelcomeAuthor, draft.AuthorName));
+                fields.Add(InputField("Icon", "Ảnh nhỏ cạnh tên tác giả. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeAuthorIcon, draft.AuthorIconUrl));
+                fields.Add(InputField("Liên kết", "Mở khi bấm vào tên tác giả. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeAuthorUrl, draft.AuthorUrl));
                 break;
             case WelcomeSetupSection.Advanced:
-                fields.Add(InputField("Footer", "Nội dung footer", MonzeButtonId.WelcomeFooter, draft.FooterText));
-                fields.Add(InputField("Icon footer", "URL https://", MonzeButtonId.WelcomeFooterIcon, draft.FooterIconUrl));
-                fields.Add(InputField("Tiêu đề phụ", "Tên field phụ", MonzeButtonId.WelcomeFieldName, draft.FieldName));
-                fields.Add(InputField("Nội dung phụ", "Nội dung field phụ", MonzeButtonId.WelcomeFieldValue, draft.FieldValue, textarea: true));
+                fields.Add(InputField("Chân trang", "Dòng chữ nhỏ ở cuối lời chào.", "Chúc bạn vui vẻ", MonzeButtonId.WelcomeFooter, draft.FooterText));
+                fields.Add(InputField("Icon chân trang", "Ảnh nhỏ cạnh chân trang. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeFooterIcon, draft.FooterIconUrl));
+                fields.Add(InputField("Tiêu đề phụ", "Tên của mục thêm dưới nội dung.", "Quy định", MonzeButtonId.WelcomeFieldName, draft.FieldName));
+                fields.Add(InputField("Nội dung phụ", "Nội dung của mục thêm.", "Không spam, tôn trọng mọi người.", MonzeButtonId.WelcomeFieldValue, draft.FieldValue, textarea: true));
                 break;
         }
 
         var categories = new ButtonBuilder()
-            .AddButton(MonzeButtonId.WelcomeGeneral, "Chung", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.WelcomeImages, "Hình ảnh", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.WelcomeAuthorSection, "Tác giả", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.WelcomeAdvanced, "Mở rộng", style: (int)MessageButtonStyle.Secondary)
+            .AddButton(MonzeButtonId.WelcomeGeneral, "Chung", style: TabStyle(WelcomeSetupSection.General, section))
+            .AddButton(MonzeButtonId.WelcomeImages, "Hình ảnh", style: TabStyle(WelcomeSetupSection.Images, section))
+            .AddButton(MonzeButtonId.WelcomeAuthorSection, "Tác giả", style: TabStyle(WelcomeSetupSection.Author, section))
+            .AddButton(MonzeButtonId.WelcomeAdvanced, "Mở rộng", style: TabStyle(WelcomeSetupSection.Advanced, section))
             .BuildComponents();
         var actions = new ButtonBuilder()
-            .AddButton(MonzeButtonId.WelcomePreview, "Preview", style: (int)MessageButtonStyle.Primary)
-            .AddButton(MonzeButtonId.WelcomeSave, "Submit", style: (int)MessageButtonStyle.Success)
-            .AddButton(MonzeButtonId.WelcomeCancel, "Huỷ", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.WelcomePreview, "Xem trước", style: (int)MessageButtonStyle.Secondary)
+            .AddButton(MonzeButtonId.WelcomeSave, "Lưu", style: (int)MessageButtonStyle.Success)
+            .AddButton(MonzeButtonId.WelcomeCancel, "Hủy", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
         return BuildWithRows(
             MonzeMessages.TitleWelcomeSetup,
@@ -111,43 +110,44 @@ public static partial class MonzeMessageBuilder
         var content = BuildEmbedMessage(
             draft,
             components: null,
-            saveInstruction: token is null
-                ? null
-                : MonzeMessages.WelcomeDraftReady(),
             messageText: messageText);
         var buttons = new ButtonBuilder()
             .AddButton(MonzeButtonId.WelcomeSettings, "Chỉnh sửa", style: (int)MessageButtonStyle.Secondary)
             .AddButton(
                 token is null ? MonzeButtonId.WelcomeSave : MonzeButtonId.WelcomeSaveFor(token),
-                "Submit",
+                "Lưu",
                 style: (int)MessageButtonStyle.Success)
-            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
         return AddComponents(content, buttons);
     }
     private static IReadOnlyList<MessageComponent> WelcomeHelpButton()
         => new ButtonBuilder()
-            .AddButton(MonzeButtonId.WelcomeSettings, "Cấu hình welcome", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MonzeButtonId.WelcomeSettings, "Cấu hình lời chào", style: (int)MessageButtonStyle.Primary)
             .AddButton(MonzeButtonId.WelcomeQuickPreview, "Xem trước", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
 
     private static MessageEmbedField InputField(
         string name,
-        string placeholder,
+        string hint,
+        string example,
         string id,
         string? value,
         bool textarea = false)
         => new(
             name,
-            placeholder,
+            hint,
             input: new InputMessageComponent(
                 id,
-                placeholder,
+                example,
                 inputType: "text",
                 defaultValue: value,
                 textarea: textarea,
                 required: false));
+
+    private static int TabStyle(WelcomeSetupSection tab, WelcomeSetupSection open)
+        => (int)(tab == open ? MessageButtonStyle.Primary : MessageButtonStyle.Secondary);
 
     private static int RefreshSlotCount(WelcomeSetupSection section)
         => section switch
@@ -162,7 +162,6 @@ public static partial class MonzeMessageBuilder
     private static MessageContent BuildEmbedMessage(
         WelcomeEmbedSettings draft,
         IReadOnlyList<MessageComponent>? components,
-        string? saveInstruction,
         string? messageText = null)
     {
         var embedBuilder = new MessageEmbedBuilder()
@@ -180,11 +179,6 @@ public static partial class MonzeMessageBuilder
         if (!string.IsNullOrWhiteSpace(draft.FieldValue))
         {
             embedBuilder.AddField(draft.FieldName ?? string.Empty, draft.FieldValue);
-        }
-
-        if (!string.IsNullOrWhiteSpace(saveInstruction))
-        {
-            embedBuilder.AddField("Lưu", saveInstruction);
         }
 
         var contentBuilder = new MessageContentBuilder().AddEmbed(embedBuilder.Build());
