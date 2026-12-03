@@ -64,8 +64,8 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
     public async Task A_host_stopped_mid_command_finishes_it_and_answers_nothing_after_restart()
     {
         await using var first = await E2EActions.StartAsync("wf_inbox_stop");
-        first.Simulator.Faults.Delay(SimOperations.ChannelMessageSend, TimeSpan.FromSeconds(1));
-        var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*avatar");
+        first.Simulator.Faults.Delay(SimOperations.EphemeralMessageSend, TimeSpan.FromSeconds(1));
+        var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*welcome on");
         await E2EActions.WaitUntilAsync(first, async () => await StatusAsync(first, command) == "processing", "the command to be claimed");
         await first.StopHostAsync();
 
@@ -85,8 +85,8 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
     public async Task A_command_unacknowledged_when_the_stop_ends_is_uncertain_and_not_run_again()
     {
         await using var first = await E2EActions.StartAsync("wf_inbox_unacked");
-        first.Simulator.Faults.Delay(SimOperations.ChannelMessageSend, TimeSpan.FromSeconds(30));
-        var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*avatar");
+        first.Simulator.Faults.Delay(SimOperations.EphemeralMessageSend, TimeSpan.FromSeconds(30));
+        var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*welcome on");
         await E2EActions.WaitUntilAsync(first, async () => await StatusAsync(first, command) == "processing", "the command to be claimed");
         await first.StopHostAsync();
         await E2EActions.WaitUntilAsync(first, async () => await StatusAsync(first, command) == "uncertain", "the command to be recorded as uncertain");
@@ -121,5 +121,6 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
         => host.ScalarAsync<string>("SELECT status FROM command_inbox WHERE message_id = @message;", ("message", command.MessageId));
 
     private static int Answers(MonzeE2EHost host, SimPush command)
-        => host.World.MessagesIn(GeneralId).Count(message => message.SenderId == host.World.Bot.Id && message.ReplyToMessageId == command.MessageId);
+        => host.World.MessagesIn(GeneralId).Count(message => message.SenderId == host.World.Bot.Id
+            && (message.ReplyToMessageId == command.MessageId || message.EphemeralReceiverId == MemberId));
 }
