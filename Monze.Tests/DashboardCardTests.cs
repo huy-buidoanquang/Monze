@@ -36,7 +36,8 @@ public sealed class DashboardCardTests
                 MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(true, []), Options),
                 MonzeMessageBuilder.Card(new CommandOutcome { Title = MonzeMessages.TitleRole, Text = "ok", Tone = MonzeTone.Ok, ShowRoleActions = true }, Options)
             }
-            .SelectMany(static content => content.Embeds![0].Fields!.SelectMany(static field => new[] { field.Name, field.Value })
+            .SelectMany(static content => (content.Embeds![0].Fields ?? []).SelectMany(static field => new[] { field.Name, field.Value })
+                .Append(content.Embeds![0].Description ?? string.Empty)
                 .Concat(Buttons(content).Select(static button => button.Label)));
 
         Assert.All(texts, static text => Assert.False(
