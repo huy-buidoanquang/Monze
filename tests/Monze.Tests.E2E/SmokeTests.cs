@@ -74,7 +74,7 @@ public sealed class SmokeTests(ITestOutputHelper output)
         Assert.True(suggestion.MentionEveryone);
         Assert.Null(suggestion.ReplyToMessageId);
         Assert.Equal(
-            $"@here Mọi người tham gia phòng {SmokeWorld.VoiceLabel} để bắt đầu cuộc hội thoại.",
+            $"@here Mọi người tham gia phòng {SmokeWorld.VoiceLabel} để bắt đầu cuộc họp.",
             MessageContent.Parse(suggestion.ContentJson!).Text);
         var values = JsonScalars(suggestion.ContentJson!);
         Assert.Contains(SmokeWorld.VoiceId.ToString(System.Globalization.CultureInfo.InvariantCulture), values);

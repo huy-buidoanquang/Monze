@@ -8,6 +8,13 @@ namespace Monze.Ui;
 
 public static partial class MonzeMessageBuilder
 {
+    private const string MeetingFooter = "Monze · Cuộc họp";
+    private const string AgentWaitingText = "Mezon Agent đã vào phòng. Bản tóm tắt sẽ có sau khi cuộc họp kết thúc.";
+    private const string AgentSummarizingText = "Cuộc họp đã kết thúc. Đang tóm tắt…";
+
+    private static string MeetingTitle(string? title)
+        => string.IsNullOrWhiteSpace(title) ? "Cuộc họp" : $"Cuộc họp: {title.Trim()}";
+
     public static MessageContent MeetingInvitation(
         MeetingInvitation invitation,
         string? instruction = null)
@@ -16,7 +23,7 @@ public static partial class MonzeMessageBuilder
             ? "phòng voice"
             : invitation.VoiceChannelLabel.Trim();
         var prefix = "@here Mọi người tham gia phòng ";
-        var text = $"{prefix}{label} để bắt đầu cuộc hội thoại.";
+        var text = $"{prefix}{label} để bắt đầu cuộc họp.";
         var builder = new MessageContentBuilder()
             .SetText(text)
             .AddHashtag(
@@ -24,16 +31,13 @@ public static partial class MonzeMessageBuilder
                 prefix.Length,
                 prefix.Length + label.Length);
 
-        var embedTitle = string.IsNullOrWhiteSpace(invitation.ConversationTitle)
-            ? "Cuộc hội thoại"
-            : $"Cuộc hội thoại được lên lịch: {invitation.ConversationTitle!.Trim()}";
         var embed = new MessageEmbedBuilder()
-            .SetTitle(embedTitle)
+            .SetTitle(MeetingTitle(invitation.ConversationTitle))
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-            .SetFooter("Monze · Meeting");
+            .SetFooter(MeetingFooter);
         if (!string.IsNullOrWhiteSpace(instruction))
         {
-            embed.AddField(string.Empty, instruction.Trim());
+            embed.SetDescription(instruction.Trim());
         }
         else
         {
@@ -54,9 +58,9 @@ public static partial class MonzeMessageBuilder
         return builder
             .AddEmbed(new MessageEmbedBuilder()
                 .SetTitle("Tóm tắt cuộc họp")
-                .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-                .AddField(string.Empty, string.IsNullOrWhiteSpace(summary) ? MonzeMessages.NoSummary : summary)
-                .SetFooter("Monze · Meeting")
+                .SetColor(MonzeEmbedColors.For(summary == MonzeMessages.SummaryFailed ? MonzeTone.Warn : MonzeTone.Info))
+                .SetDescription(string.IsNullOrWhiteSpace(summary) ? MonzeMessages.NoSummary : summary)
+                .SetFooter(MeetingFooter)
                 .Build())
             .Build();
     }
@@ -74,13 +78,12 @@ public static partial class MonzeMessageBuilder
 
         summaryBuilder.AddEmbed(new MessageEmbedBuilder()
             .SetTitle(presentation.Title)
-            .SetDescription(presentation.Description)
+            .SetDescription(presentation.Content)
             .SetUrl(presentation.TranscriptUrl)
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
+            .AddField("Thời gian", presentation.Description)
             .AddField("Người tham gia", presentation.Participants)
-            .AddField("Nội dung cuộc hội thoại", presentation.Content)
-            .AddField("Xem chi tiết", presentation.TranscriptUrl)
-            .SetFooter("Monze · Meeting")
+            .SetFooter(MeetingFooter)
             .Build());
         if (IsHttpsUrl(presentation.TranscriptUrl))
         {
@@ -100,7 +103,7 @@ public static partial class MonzeMessageBuilder
             .SetDescription(presentation.Description)
             .SetUrl(presentation.TranscriptUrl)
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-            .SetFooter("Monze · Meeting");
+            .SetFooter(MeetingFooter);
         foreach (var item in presentation.ActionItems.Take(25))
         {
             actions.AddField(item.Name, item.Value);
@@ -111,10 +114,10 @@ public static partial class MonzeMessageBuilder
             actionsBuilder.AddEmbed(actions.Build()).Build().ToJson());
     }
     public static MessageContent AgentWaiting()
-        => Card("Mezon Agent", "Agent đã được bật trong voice. Đang chờ cuộc hội thoại kết thúc.", MonzeTone.Info);
+        => Card(MeetingTitle(null), AgentWaitingText, MonzeTone.Info);
 
     public static MessageContent AgentSummarizing()
-        => Card("Mezon Agent", "Cuộc hội thoại đã kết thúc. Đang tóm tắt…", MonzeTone.Info);
+        => Card(MeetingTitle(null), AgentSummarizingText, MonzeTone.Info);
 
     public static MessageContent MeetingAgentStatus(
         MeetingSessionBinding binding,
@@ -122,26 +125,25 @@ public static partial class MonzeMessageBuilder
         => MeetingAgentStatus(
             binding.VoiceChannelId,
             binding.VoiceChannelLabel,
-            summarizing);
+            summarizing,
+            binding.MeetingTitle);
 
     internal static MessageContent MeetingAgentStatus(
         long voiceChannelId,
         string? voiceChannelLabel,
-        bool summarizing)
+        bool summarizing,
+        string? meetingTitle = null)
     {
         var label = string.IsNullOrWhiteSpace(voiceChannelLabel)
             ? "phòng voice"
             : voiceChannelLabel.Trim().TrimStart('#');
         var prefix = "@here Mọi người tham gia phòng ";
-        var text = $"{prefix}{label} để bắt đầu cuộc hội thoại.";
-        var status = summarizing
-            ? "Cuộc hội thoại đã kết thúc. Đang tóm tắt…"
-            : "Agent đã được bật trong voice. Đang chờ cuộc hội thoại kết thúc.";
+        var text = $"{prefix}{label} để bắt đầu cuộc họp.";
         var embed = new MessageEmbedBuilder()
-            .SetTitle("Mezon Agent")
+            .SetTitle(MeetingTitle(meetingTitle))
             .SetColor(MonzeEmbedColors.For(MonzeTone.Info))
-            .AddField(string.Empty, status)
-            .SetFooter("Monze · Meeting")
+            .SetDescription(summarizing ? AgentSummarizingText : AgentWaitingText)
+            .SetFooter(MeetingFooter)
             .Build();
         return new MessageContentBuilder()
             .SetText(text)

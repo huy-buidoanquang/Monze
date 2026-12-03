@@ -51,7 +51,7 @@ public sealed class MeetingAgentWorkflowTests
             [(MemberId.ToString(System.Globalization.CultureInfo.InvariantCulture), 120), (Member2Id.ToString(System.Globalization.CultureInfo.InvariantCulture), 60)]));
         await http.PublishAgentEventAsync("room_summary_done", room1, VoiceId, ClanId);
         var first = await SummaryPairAsync(host, room1, cycle1.Sequence, invitation.MessageId);
-        Assert.Equal($"TÓM TẮT HỘI THOẠI #{sessionId} (🔊 {VoiceLabel})", E2EContent.Parse(first.Summary).Embeds![0].Title);
+        Assert.Equal($"Tóm tắt cuộc họp #{sessionId} · 🔊 {VoiceLabel}", E2EContent.Parse(first.Summary).Embeds![0].Title);
         Assert.Contains("Nhóm thống nhất kế hoạch phát hành.", E2EContent.Visible(first.Summary));
         Assert.Contains("Viết ghi chú phát hành", E2EContent.Visible(first.Actions));
         await E2EOracles.AssertAsync(host, cycle1, new ScenarioExpectation { OtherOutputs = 4 });
@@ -69,8 +69,8 @@ public sealed class MeetingAgentWorkflowTests
         http.Faults.Status(SimHttpRoute.TranscriptSummary, 503, times: 3);
         await http.PublishAgentEventAsync("room_summary_done", room2, VoiceId, ClanId);
         var second = await SummaryPairAsync(host, room2, cycle2.Sequence, invitation.MessageId);
-        Assert.Equal($"TÓM TẮT HỘI THOẠI #{child[0]} (🔊 {VoiceLabel})", E2EContent.Parse(second.Summary).Embeds![0].Title);
-        Assert.Contains("Chưa có đầu mục công việc.", E2EContent.Visible(second.Actions));
+        Assert.Equal($"Tóm tắt cuộc họp #{child[0]} · 🔊 {VoiceLabel}", E2EContent.Parse(second.Summary).Embeds![0].Title);
+        Assert.Contains("Chưa có việc cần làm.", E2EContent.Visible(second.Actions));
         var fetches = http.Requests.Where(static request => request.Route == SimHttpRoute.TranscriptSummary && request.Path.EndsWith(room2, StringComparison.Ordinal)).ToList();
         // The maintenance worker may poll the transcript as soon as the room ended (404 before the
         // summary exists, or a second 200 racing the Agent path); the three 503s come before the success.
@@ -259,8 +259,8 @@ public sealed class MeetingAgentWorkflowTests
             .ToList();
         Assert.Equal(2, sends.Count);
         Assert.Equal(replyTo, sends[0].ReplyToMessageId);
-        Assert.StartsWith("TÓM TẮT HỘI THOẠI #", E2EContent.Parse(sends[0]).Embeds![0].Title, StringComparison.Ordinal);
-        Assert.StartsWith("CÁC ĐẦU MỤC CÔNG VIỆC #", E2EContent.Parse(sends[1]).Embeds![0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("Tóm tắt cuộc họp #", E2EContent.Parse(sends[0]).Embeds![0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("Việc cần làm sau cuộc họp #", E2EContent.Parse(sends[1]).Embeds![0].Title, StringComparison.Ordinal);
         var external = await host.RowsAsync(
             "SELECT d.external_message_id FROM outbox_delivery d JOIN meeting_session s ON s.id = d.meeting_session_id WHERE s.room_id = @room ORDER BY d.id;",
             ("room", roomId));

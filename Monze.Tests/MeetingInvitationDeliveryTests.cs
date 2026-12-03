@@ -40,11 +40,11 @@ public sealed class MeetingInvitationDeliveryTests
 
         var payload = JsonDocument.Parse(sentContent!.RawJson).RootElement;
         Assert.Equal(
-            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
+            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.",
             payload.GetProperty("t").GetString());
         Assert.Equal(
             "Bật Agent để bắt đầu.",
-            payload.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
+            payload.GetProperty("embed")[0].GetProperty("description").GetString());
     }
 
     [Fact]

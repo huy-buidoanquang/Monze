@@ -31,11 +31,11 @@ public sealed class MeetingReplyReferenceTests
         Assert.Equal(7, reference.MessageSenderId);
         Assert.Equal("monze", reference.MessageSenderUsername);
         Assert.Equal(
-            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
+            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.",
             content.Text);
         Assert.Contains(
             "Đang tóm tắt",
-            Assert.Single(Assert.Single(content.Embeds!).Fields!).Value,
+            Assert.Single(content.Embeds!).Description,
             StringComparison.Ordinal);
     }
 

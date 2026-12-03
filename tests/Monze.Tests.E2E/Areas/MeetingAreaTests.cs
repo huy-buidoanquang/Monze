@@ -75,7 +75,7 @@ public sealed class MeetingAreaTests
         Assert.Contains(MonzeMessages.NoVoiceRoom, Answer(host, busy));
         var suggestion = E2EActions.NewMessageAfter(host, free, GeneralId);
         Assert.True(suggestion.MentionEveryone);
-        Assert.Equal($"@here Mọi người tham gia phòng {VoiceLabel} để bắt đầu cuộc hội thoại.", E2EContent.Parse(suggestion).Text);
+        Assert.Equal($"@here Mọi người tham gia phòng {VoiceLabel} để bắt đầu cuộc họp.", E2EContent.Parse(suggestion).Text);
         Assert.Contains(MonzeMessages.MeetingAgentInstruction, E2EContent.Visible(suggestion));
         var session = Assert.Single(await host.RowsAsync(
             "SELECT status, voice_channel_id, notification_message_id FROM meeting_session WHERE clan_id = @clan;",
@@ -184,8 +184,8 @@ public sealed class MeetingAreaTests
         // CAND-27: the second schedule's requester is told privately that it waits for a room.
         await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.SendEphemeral && action.ChannelId == GeneralId, E2EOracles.Timeout, due.Sequence);
         await E2EOracles.AssertAsync(host, due, new ScenarioExpectation { OtherOutputs = 2 });
-        Assert.Equal($"@here Mọi người tham gia phòng {VoiceLabel} để bắt đầu cuộc hội thoại.", E2EContent.Parse(suggestion).Text);
-        Assert.StartsWith("Cuộc hội thoại được lên lịch: ", E2EContent.Parse(suggestion).Embeds![0].Title, StringComparison.Ordinal);
+        Assert.Equal($"@here Mọi người tham gia phòng {VoiceLabel} để bắt đầu cuộc họp.", E2EContent.Parse(suggestion).Text);
+        Assert.StartsWith("Cuộc họp: ", E2EContent.Parse(suggestion).Embeds![0].Title, StringComparison.Ordinal);
         var rows = await SchedulesAsync(host);
         Assert.Equal(new[] { "active", "completed" }, rows.Select(static row => (string)row[1]!).Order());
         Assert.Equal(1L, await host.ScalarAsync<long>("SELECT count(*) FROM meeting_session WHERE clan_id = @clan;", ("clan", ClanId)));
