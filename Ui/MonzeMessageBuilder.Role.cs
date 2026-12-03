@@ -23,15 +23,15 @@ public static partial class MonzeMessageBuilder
             new(
                 "Trạng thái",
                 dashboard.Enabled
-                    ? "Đang bật tự động cấp role."
-                    : "Đang tắt tự động cấp role.")
+                    ? "Đang bật tự động cấp vai trò."
+                    : "Đang tắt tự động cấp vai trò.")
         };
 
         if (ruleCount == 0)
         {
             fields.Add(new MessageEmbedField(
-                "Danh sách rule",
-                $"Chưa có rule tự động nào. Dùng {options.DirectCommand(MonzeCommandNames.Role, "join", "<role>")} hoặc {options.DirectCommand(MonzeCommandNames.Role, "tenure", "<role>")} để thêm."));
+                "Quy tắc",
+                $"Chưa có quy tắc nào. Dùng {options.DirectCommand(MonzeCommandNames.Role, "join", "<tên_role>")} hoặc {options.DirectCommand(MonzeCommandNames.Role, "tenure", "<tên_role>")} để thêm."));
         }
         else
         {
@@ -43,7 +43,7 @@ public static partial class MonzeMessageBuilder
                     ? $"Thâm niên ({(string.IsNullOrWhiteSpace(rule.ConditionValue) ? "30" : rule.ConditionValue)} ngày)"
                     : "Khi tham gia clan";
                 fields.Add(new MessageEmbedField(
-                    $"#{i + 1} · {label}",
+                    $"{i + 1}. {label}",
                     detail,
                     inline: true));
             }
@@ -57,8 +57,8 @@ public static partial class MonzeMessageBuilder
                     dashboard.Enabled ? "Tắt tự động" : "Bật tự động",
                     style: (int)(dashboard.Enabled ? MessageButtonStyle.Danger : MessageButtonStyle.Success))
                 .AddButton(MonzeButtonId.RoleRefresh, "Làm mới", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.RoleHelp, "Hướng dẫn", style: (int)MessageButtonStyle.Primary)
-                .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+                .AddButton(MonzeButtonId.RoleHelp, "Hướng dẫn", style: (int)MessageButtonStyle.Secondary)
+                .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
                 .BuildComponents()
         };
 
@@ -71,8 +71,8 @@ public static partial class MonzeMessageBuilder
                 var rule = dashboard.Rules[i];
                 row.AddButton(
                     MonzeButtonId.RoleRemoveFor(rule.Kind, rule.RoleId),
-                    $"Xóa #{i + 1}",
-                    style: (int)MessageButtonStyle.Danger);
+                    $"Xóa {i + 1}",
+                    style: (int)MessageButtonStyle.Secondary);
             }
 
             rows.Add(row.BuildComponents());
@@ -87,8 +87,8 @@ public static partial class MonzeMessageBuilder
 
     private static IReadOnlyList<MessageComponent> RoleQuickActions()
         => new ButtonBuilder()
-            .AddButton(MonzeButtonId.RoleRefresh, "Bảng điều khiển Role", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MonzeButtonId.RoleRefresh, "Quản lý vai trò", style: (int)MessageButtonStyle.Primary)
             .AddButton(MonzeButtonId.RoleHelp, "Hướng dẫn", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
 }

@@ -267,7 +267,7 @@ public sealed class RoleAreaTests
         inputs.Add(new(open, ResponseKind.Ephemeral));
         var dashboard = E2EActions.NewMessageAfter(host, open, GeneralId);
         var card = dashboard.MessageId;
-        Assert.Contains("Đang bật tự động cấp role", E2EContent.Visible(dashboard));
+        Assert.Contains("Đang bật tự động cấp vai trò", E2EContent.Visible(dashboard));
         Assert.Contains("Developer", E2EContent.Visible(dashboard));
         Assert.Contains("Veteran", E2EContent.Visible(dashboard));
         Assert.Contains(MonzeButtonId.RoleToggle, E2EContent.Buttons(dashboard));
@@ -276,12 +276,12 @@ public sealed class RoleAreaTests
 
         var toggleOff = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleToggle);
         inputs.Add(new(toggleOff, ResponseKind.Update));
-        Assert.Contains("Đang tắt tự động cấp role", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOff, card)));
+        Assert.Contains("Đang tắt tự động cấp vai trò", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOff, card)));
         Assert.False(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
 
         var toggleOn = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleToggle);
         inputs.Add(new(toggleOn, ResponseKind.Update));
-        Assert.Contains("Đang bật tự động cấp role", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOn, card)));
+        Assert.Contains("Đang bật tự động cấp vai trò", E2EContent.Visible(E2EActions.LastUpdateAfter(host, toggleOn, card)));
         Assert.True(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
 
         var removeJoin = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleRemoveFor(RoleRuleKind.OnJoin, DeveloperRoleId));

@@ -29,9 +29,9 @@ public static partial class MonzeMessageBuilder
         for (var i = 0; i < count; i++)
         {
             var entry = dashboard.Delegates[i];
-            var label = string.IsNullOrWhiteSpace(entry.Label) ? $"Admin #{i + 1}" : TrimLabel(entry.Label);
+            var label = string.IsNullOrWhiteSpace(entry.Label) ? $"Admin {i + 1}" : TrimLabel(entry.Label);
             fields.Add(new MessageEmbedField(
-                $"#{i + 1} · {label}",
+                $"{i + 1}. {label}",
                 "Admin được ủy quyền",
                 inline: true));
         }
@@ -40,9 +40,9 @@ public static partial class MonzeMessageBuilder
         {
             new ButtonBuilder()
                 .AddButton(MonzeButtonId.SetupRefresh, "Làm mới", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.WelcomeSettings, "Cấu hình welcome", style: (int)MessageButtonStyle.Primary)
+                .AddButton(MonzeButtonId.WelcomeSettings, "Cấu hình lời chào", style: (int)MessageButtonStyle.Primary)
                 .AddButton(MonzeButtonId.SetupHelp, "Hướng dẫn", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+                .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
                 .BuildComponents()
         };
 
@@ -54,8 +54,8 @@ public static partial class MonzeMessageBuilder
             {
                 row.AddButton(
                     MonzeButtonId.SetupRemoveFor(dashboard.Delegates[i].UserId),
-                    $"Gỡ #{i + 1}",
-                    style: (int)MessageButtonStyle.Danger);
+                    $"Gỡ {i + 1}",
+                    style: (int)MessageButtonStyle.Secondary);
             }
 
             rows.Add(row.BuildComponents());
@@ -72,6 +72,6 @@ public static partial class MonzeMessageBuilder
         => new ButtonBuilder()
             .AddButton(MonzeButtonId.SetupRefresh, "Danh sách admin", style: (int)MessageButtonStyle.Primary)
             .AddButton(MonzeButtonId.SetupHelp, "Hướng dẫn", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
 }

@@ -55,7 +55,7 @@ public sealed class MessageFrameBudgetTests
         foreach (var (name, content, entries) in cards)
         {
             var fields = JsonDocument.Parse(content.ToJson()).RootElement.GetProperty("embed")[0].GetProperty("fields");
-            var shown = fields.EnumerateArray().Count(static field => field.GetProperty("name").GetString()!.StartsWith('#'));
+            var shown = fields.EnumerateArray().Count(static field => field.GetProperty("name").GetString() is [('#' or (>= '0' and <= '9')), ..]);
             Assert.InRange(shown, 1, Math.Min(20, entries));
             Assert.All(fields.EnumerateArray(), field => Assert.DoesNotContain("…", field.GetProperty("value").GetString(), StringComparison.Ordinal));
             var buttons = content.Components!.SelectMany(static row => row.Components).Count(static button => button.Id.Contains('_') && char.IsDigit(button.Id[^1]));
