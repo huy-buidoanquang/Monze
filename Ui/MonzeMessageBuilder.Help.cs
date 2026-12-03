@@ -43,8 +43,9 @@ public static partial class MonzeMessageBuilder
 
     private static MessageContent BuildMeetingHelp(MonzeCommandOptions options, bool isOwner)
         => BuildHelpEntries(
+            MonzeCommandNames.Meeting,
             MonzeHelpCatalog.ForModule(MonzeCommandNames.Meeting, options, false, false, isOwner),
-            HelpNavigationRows(isOwner));
+            HelpNavigationRows(isOwner, MonzeCommandNames.Meeting));
 
     private static MessageContent BuildModuleHelp(
         string page,
@@ -53,6 +54,7 @@ public static partial class MonzeMessageBuilder
         bool canManageWelcome,
         bool isOwner)
         => BuildHelpEntries(
+            MonzeCommandNames.Normalize(page),
             MonzeHelpCatalog.ForModule(
                 page,
                 options,
@@ -61,9 +63,10 @@ public static partial class MonzeMessageBuilder
                     ? canManageWelcome
                     : isAdmin,
                 isOwner),
-            HelpNavigationRows(isOwner));
+            HelpNavigationRows(isOwner, MonzeCommandNames.Normalize(page)));
 
     private static MessageContent BuildHelpEntries(
+        string topic,
         IReadOnlyList<MonzeHelpEntry> entries,
         IReadOnlyList<IReadOnlyList<MessageComponent>> rows)
     {
@@ -74,22 +77,22 @@ public static partial class MonzeMessageBuilder
         }
 
         return BuildWithRows(
-            MonzeMessages.TitleHelp,
+            TopicLabel(topic) is { } label ? $"{MonzeMessages.TitleHelp} · {label}" : MonzeMessages.TitleHelp,
             MonzeEmbedColors.For(MonzeTone.Info),
             fields,
             rows);
     }
 
-    private static IReadOnlyList<IReadOnlyList<MessageComponent>> HelpNavigationRows(bool isOwner)
+    private static IReadOnlyList<IReadOnlyList<MessageComponent>> HelpNavigationRows(bool isOwner, string? current = null)
     {
         var rows = new List<IReadOnlyList<MessageComponent>>
         {
             new ButtonBuilder()
-                .AddButton(MonzeButtonId.HelpMeeting, "Meeting", style: (int)MessageButtonStyle.Success)
-                .AddButton(MonzeButtonId.HelpSummary, "Summary", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.HelpWelcome, "Welcome", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.HelpRole, "Role", style: (int)MessageButtonStyle.Secondary)
-                .AddButton(MonzeButtonId.HelpAi, "AI", style: (int)MessageButtonStyle.Primary)
+                .AddButton(MonzeButtonId.HelpMeeting, TopicLabel(MonzeCommandNames.Meeting)!, style: NavigationStyle(MonzeCommandNames.Meeting, current))
+                .AddButton(MonzeButtonId.HelpSummary, TopicLabel(MonzeCommandNames.Summary)!, style: NavigationStyle(MonzeCommandNames.Summary, current))
+                .AddButton(MonzeButtonId.HelpWelcome, TopicLabel(MonzeCommandNames.Welcome)!, style: NavigationStyle(MonzeCommandNames.Welcome, current))
+                .AddButton(MonzeButtonId.HelpRole, TopicLabel(MonzeCommandNames.Role)!, style: NavigationStyle(MonzeCommandNames.Role, current))
+                .AddButton(MonzeButtonId.HelpAi, TopicLabel(MonzeCommandNames.Ai)!, style: NavigationStyle(MonzeCommandNames.Ai, current))
                 .BuildComponents()
         };
 
@@ -97,11 +100,27 @@ public static partial class MonzeMessageBuilder
 
         if (isOwner)
         {
-            secondary.AddButton(MonzeButtonId.HelpSetup, "Setup", style: (int)MessageButtonStyle.Secondary);
+            secondary.AddButton(MonzeButtonId.HelpSetup, TopicLabel(MonzeCommandNames.Setup)!, style: NavigationStyle(MonzeCommandNames.Setup, current));
         }
 
-        secondary.AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger);
+        secondary.AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary);
         rows.Add(secondary.BuildComponents());
         return rows;
     }
+
+    private static int NavigationStyle(string topic, string? current)
+        => (int)(topic == current ? MessageButtonStyle.Primary : MessageButtonStyle.Secondary);
+
+    private static string? TopicLabel(string topic)
+        => topic switch
+        {
+            MonzeCommandNames.Meeting => "Cuộc họp",
+            MonzeCommandNames.Summary => "Tóm tắt",
+            MonzeCommandNames.Welcome => "Lời chào",
+            MonzeCommandNames.Role => "Vai trò",
+            MonzeCommandNames.Ai => "AI",
+            MonzeCommandNames.Setup => "Cấu hình",
+            MonzeCommandNames.Avatar => "Ảnh đại diện",
+            _ => null
+        };
 }

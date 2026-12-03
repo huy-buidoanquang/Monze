@@ -297,11 +297,11 @@ public sealed class RoleAreaTests
 
         var help = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MonzeButtonId.RoleHelp);
         inputs.Add(new(help, ResponseKind.Update));
-        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.LastUpdateAfter(host, help, card)).Embeds![0].Title);
+        Assert.Equal($"{MonzeMessages.TitleHelp} · Vai trò", E2EContent.Parse(E2EActions.LastUpdateAfter(host, help, card)).Embeds![0].Title);
 
         var memberRole = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*role");
         inputs.Add(new(memberRole, ResponseKind.Ephemeral));
-        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.NewMessageAfter(host, memberRole, GeneralId)).Embeds![0].Title);
+        Assert.Equal($"{MonzeMessages.TitleHelp} · Vai trò", E2EContent.Parse(E2EActions.NewMessageAfter(host, memberRole, GeneralId)).Embeds![0].Title);
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
 

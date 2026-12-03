@@ -140,7 +140,7 @@ public sealed class SetupAreaTests
 
         var help = await E2EActions.ClickAsync(host, GeneralId, directCard.MessageId, OwnerId, MonzeButtonId.SetupHelp);
         inputs.Add(new(help, ResponseKind.Update));
-        Assert.Equal(MonzeMessages.TitleHelp, E2EContent.Parse(E2EActions.LastUpdateAfter(host, help, directCard.MessageId)).Embeds![0].Title);
+        Assert.Equal($"{MonzeMessages.TitleHelp} · Cấu hình", E2EContent.Parse(E2EActions.LastUpdateAfter(host, help, directCard.MessageId)).Embeds![0].Title);
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });
 

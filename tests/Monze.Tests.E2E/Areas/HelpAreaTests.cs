@@ -50,23 +50,23 @@ public sealed class HelpAreaTests
         var help = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*monze help");
         var card = E2EActions.NewMessageAfter(host, help, GeneralId).MessageId;
         var expectations = new List<InputExpectation> { new(help, ResponseKind.Ephemeral) };
-        var pages = new (string Button, string Page)[]
+        var pages = new (string Button, string Page, string Label)[]
         {
-            (MonzeButtonId.HelpMeeting, MonzeCommandNames.Meeting),
-            (MonzeButtonId.HelpSummary, MonzeCommandNames.Summary),
-            (MonzeButtonId.HelpWelcome, MonzeCommandNames.Welcome),
-            (MonzeButtonId.HelpRole, MonzeCommandNames.Role),
-            (MonzeButtonId.HelpAi, MonzeCommandNames.Ai),
-            (MonzeButtonId.HelpSetup, MonzeCommandNames.Setup)
+            (MonzeButtonId.HelpMeeting, MonzeCommandNames.Meeting, "Cuộc họp"),
+            (MonzeButtonId.HelpSummary, MonzeCommandNames.Summary, "Tóm tắt"),
+            (MonzeButtonId.HelpWelcome, MonzeCommandNames.Welcome, "Lời chào"),
+            (MonzeButtonId.HelpRole, MonzeCommandNames.Role, "Vai trò"),
+            (MonzeButtonId.HelpAi, MonzeCommandNames.Ai, "AI"),
+            (MonzeButtonId.HelpSetup, MonzeCommandNames.Setup, "Cấu hình")
         };
 
-        foreach (var (button, page) in pages)
+        foreach (var (button, page, label) in pages)
         {
             var click = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, button);
             expectations.Add(new(click, ResponseKind.Update));
             var shown = Content(E2EActions.LastUpdateAfter(host, click, card));
             var embed = Assert.Single(shown.Embeds!);
-            Assert.Equal(MonzeMessages.TitleHelp, embed.Title);
+            Assert.Equal($"{MonzeMessages.TitleHelp} · {label}", embed.Title);
             Assert.Equal(
                 MonzeHelpCatalog.ForModule(page, Options, isAdmin: true, canManageWelcome: true, isOwner: true).Select(static entry => entry.Name),
                 embed.Fields!.Select(static field => field.Name));
