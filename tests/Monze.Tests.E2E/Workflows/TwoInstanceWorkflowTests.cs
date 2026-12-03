@@ -31,7 +31,7 @@ public sealed class TwoInstanceWorkflowTests(ITestOutputHelper output)
         var markB = await E2EOracles.MarkAsync(b);
         var commands = new (long User, string Text, ResponseKind Kind)[]
         {
-            (MemberId, "*welcome on", ResponseKind.Reply),
+            (MemberId, "*welcome on", ResponseKind.Ephemeral),
             (MemberId, "*monze help", ResponseKind.Ephemeral),
             (OwnerId, "*welcome on", ResponseKind.Ephemeral),
             (MemberId, "*ai translate chào buổi sáng", ResponseKind.EditedReply),

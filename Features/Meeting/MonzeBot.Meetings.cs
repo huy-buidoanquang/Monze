@@ -42,7 +42,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
-                MonzeTone.Warn));
+                MonzeTone.Warn), onlyRequester: true);
             return;
         }
 
@@ -78,7 +78,7 @@ public sealed partial class MonzeBot
             }
             else
             {
-                await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
+                await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions), IsNotice(outcome));
             }
         }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
@@ -90,7 +90,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMeeting,
                 MonzeMessages.TemporaryFailure,
-                MonzeTone.Error));
+                MonzeTone.Error), onlyRequester: true);
         }
     }
 
@@ -121,7 +121,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
-                MonzeTone.Warn));
+                MonzeTone.Warn), onlyRequester: true);
             return;
         }
 
@@ -159,7 +159,7 @@ public sealed partial class MonzeBot
                 }
             }
 
-            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
+            await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions), IsNotice(outcome));
         }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
@@ -170,7 +170,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleSummary,
                 MonzeMessages.TemporaryFailure,
-                MonzeTone.Error));
+                MonzeTone.Error), onlyRequester: true);
         }
     }
 

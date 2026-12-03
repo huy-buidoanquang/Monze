@@ -101,13 +101,14 @@ public sealed partial class MonzeBot
 
     private async Task<long> ReplyCommandAsync(
         ICommandContext context,
-        MessageContent content)
+        MessageContent content,
+        bool onlyRequester = false)
     {
         content = MessageFrameBudget.Fit(content);
         var isInteractive = HasInteractiveComponents(content);
         long requestedMessageId = 0;
         ChannelMessageAckResponse response;
-        if (isInteractive)
+        if (isInteractive || onlyRequester)
         {
             requestedMessageId = AllocateEphemeralMessageId(context.Message.Id);
             response = await context.Channel.SendEphemeralAsync(
@@ -351,6 +352,9 @@ public sealed partial class MonzeBot
 
     private static string PrivateInteractionKey(long clanId, long channelId, long messageId)
         => $"monze:private-interaction:{clanId}:{channelId}:{messageId}";
+
+    private static bool IsNotice(CommandOutcome outcome)
+        => outcome.Tone is MonzeTone.Warn or MonzeTone.Error;
 
     internal static bool HasInteractiveComponents(MessageContent content)
     {

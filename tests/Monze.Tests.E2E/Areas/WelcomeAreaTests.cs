@@ -61,7 +61,7 @@ public sealed class WelcomeAreaTests
         var memberSetup = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*welcome setup");
         await E2EOracles.AssertAsync(host, refused, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((memberOn, ResponseKind.Reply), (memberSetup, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((memberOn, ResponseKind.Ephemeral), (memberSetup, ResponseKind.Ephemeral)).Inputs,
             Unauthorized = true
         });
         Assert.Contains(MonzeMessages.WelcomeAdminOnly, Answer(host, memberOn));

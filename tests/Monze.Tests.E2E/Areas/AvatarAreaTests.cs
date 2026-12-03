@@ -31,9 +31,9 @@ public sealed class AvatarAreaTests
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
             (self, ResponseKind.Reply),
             (byName, ResponseKind.Reply),
-            (outsider, ResponseKind.Reply),
-            (noAvatar, ResponseKind.Reply),
-            (fromOtherClan, ResponseKind.Reply)));
+            (outsider, ResponseKind.Ephemeral),
+            (noAvatar, ResponseKind.Ephemeral),
+            (fromOtherClan, ResponseKind.Ephemeral)));
         foreach (var command in new[] { self, byName })
         {
             var card = E2EContent.Parse(E2EActions.NewMessageAfter(host, command, GeneralId));
@@ -73,7 +73,7 @@ public sealed class AvatarAreaTests
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
             (original, ResponseKind.None),
             (replyOk, ResponseKind.Reply),
-            (replyMissing, ResponseKind.Reply)));
+            (replyMissing, ResponseKind.Ephemeral)));
         var card = E2EContent.Parse(E2EActions.NewMessageAfter(host, replyOk, GeneralId));
         var embed = Assert.Single(card.Embeds!);
         Assert.Equal("Avatar", embed.Title);
@@ -153,7 +153,7 @@ public sealed class AvatarAreaTests
             (kept, ResponseKind.None),
             (forgedKept, ResponseKind.Reply),
             (notKept, ResponseKind.None),
-            (forgedNotKept, ResponseKind.Reply)));
+            (forgedNotKept, ResponseKind.Ephemeral)));
         var embed = Assert.Single(E2EContent.Parse(E2EActions.NewMessageAfter(host, forgedKept, GeneralId)).Embeds!);
         Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
         Assert.Equal(MemberAvatar, embed.Image?.Url);

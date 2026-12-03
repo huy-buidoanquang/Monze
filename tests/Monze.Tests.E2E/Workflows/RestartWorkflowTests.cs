@@ -26,7 +26,7 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
         var before = await E2EOracles.MarkAsync(first);
         var refused = await E2EActions.CommandAsync(first, GeneralId, MemberId, "*welcome on");
         var on = await E2EActions.CommandAsync(first, GeneralId, OwnerId, "*welcome on");
-        await E2EOracles.AssertAsync(first, before, ScenarioExpectation.Of((refused, ResponseKind.Reply), (on, ResponseKind.Ephemeral)));
+        await E2EOracles.AssertAsync(first, before, ScenarioExpectation.Of((refused, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
         var firstSession = Assert.Single(first.OwnSessions);
 
         await first.StopHostAsync();
@@ -43,7 +43,7 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
         var again = await E2EActions.CommandAsync(second, GeneralId, MemberId, "*welcome on");
         await E2EOracles.AssertAsync(second, mark, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((redelivered, ResponseKind.Duplicate), (again, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((redelivered, ResponseKind.Duplicate), (again, ResponseKind.Ephemeral)).Inputs,
             OtherOutputs = 2
         });
         Assert.Equal(1, OutboxWorkflowTests.Delivered(second, "restart", 1));

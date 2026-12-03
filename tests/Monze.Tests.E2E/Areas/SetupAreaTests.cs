@@ -66,10 +66,10 @@ public sealed class SetupAreaTests
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
             Inputs = ScenarioExpectation.Of(
-                (byMember, ResponseKind.Reply),
-                (byDelegate, ResponseKind.Reply),
-                (self, ResponseKind.Reply),
-                (outsider, ResponseKind.Reply)).Inputs,
+                (byMember, ResponseKind.Ephemeral),
+                (byDelegate, ResponseKind.Ephemeral),
+                (self, ResponseKind.Ephemeral),
+                (outsider, ResponseKind.Ephemeral)).Inputs,
             Unauthorized = true
         });
         Assert.Contains(MonzeMessages.OwnerOnly, Answer(host, byMember));
@@ -100,7 +100,7 @@ public sealed class SetupAreaTests
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((addRemoved, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((addRemoved, ResponseKind.Ephemeral)).Inputs,
             Unauthorized = true
         });
         Assert.Contains(MonzeMessages.DelegateMustBeClanMember, Answer(host, addRemoved));
@@ -152,8 +152,8 @@ public sealed class SetupAreaTests
         await E2EOracles.AssertAsync(host, attack, new ScenarioExpectation
         {
             Inputs = ScenarioExpectation.Of(
-                (byDelegate, ResponseKind.Reply),
-                (byMember, ResponseKind.Reply),
+                (byDelegate, ResponseKind.Ephemeral),
+                (byMember, ResponseKind.Ephemeral),
                 (chat, ResponseKind.None),
                 (forged, ResponseKind.None)).Inputs,
             Unauthorized = true
@@ -197,7 +197,7 @@ public sealed class SetupAreaTests
         var byOldOwner = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*setup admin remove @member2", [Member2Id]);
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
             (byNewOwner, ResponseKind.Ephemeral),
-            (byOldOwner, ResponseKind.Reply)));
+            (byOldOwner, ResponseKind.Ephemeral)));
         Assert.Contains(MonzeMessages.DelegateAdded, Answer(host, byNewOwner));
         Assert.Contains(MonzeMessages.OwnerOnly, Answer(host, byOldOwner));
         Assert.Equal(1L, await DelegatesAsync(host));

@@ -129,21 +129,21 @@ public sealed class CommandFuzzTests(ITestOutputHelper output)
 
         if (command.Route == FuzzRoute.Avatar)
         {
-            return new InputExpectation(push, ResponseKind.Reply);
+            return new InputExpectation(push, E2EContent.IsNotice(E2EContent.Parse(first)) ? ResponseKind.Ephemeral : ResponseKind.Reply);
         }
 
         var outcome = await twin.RunAsync(command);
         Assert.Equal(twin.State(), await TwinMirror.RealStateAsync(connection));
         if (command.IsMeetingNow)
         {
-            return new InputExpectation(push, first.Kind == SimActionKind.SendMessage && first.ReplyToMessageId is null ? ResponseKind.Public : ResponseKind.Reply);
+            return new InputExpectation(push, first.Kind == SimActionKind.SendMessage && first.ReplyToMessageId is null ? ResponseKind.Public : ResponseKind.Ephemeral);
         }
 
         var card = MonzeMessageBuilder.Card(outcome, MonzeCommandOptions.Default);
         Assert.Equal(E2EContent.Visible(card), E2EContent.Visible(final));
         var kind = command.Route == FuzzRoute.Ai
             ? ResponseKind.EditedReply
-            : E2EContent.IsInteractive(card) ? ResponseKind.Ephemeral : ResponseKind.Reply;
+            : E2EContent.IsInteractive(card) || E2EContent.IsNotice(card) ? ResponseKind.Ephemeral : ResponseKind.Reply;
         return new InputExpectation(push, kind);
     }
 }
