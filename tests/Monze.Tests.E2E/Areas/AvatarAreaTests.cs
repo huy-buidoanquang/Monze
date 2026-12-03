@@ -38,7 +38,7 @@ public sealed class AvatarAreaTests
         {
             var card = E2EContent.Parse(E2EActions.NewMessageAfter(host, command, GeneralId));
             var embed = Assert.Single(card.Embeds!);
-            Assert.Equal("Avatar", embed.Title);
+            Assert.Equal(MonzeMessages.TitleAvatar, embed.Title);
             Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
             Assert.Equal(MemberAvatar, embed.Image?.Url);
             var link = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(Assert.Single(Assert.Single(card.Components!).Components));
@@ -76,7 +76,7 @@ public sealed class AvatarAreaTests
             (replyMissing, ResponseKind.Ephemeral)));
         var card = E2EContent.Parse(E2EActions.NewMessageAfter(host, replyOk, GeneralId));
         var embed = Assert.Single(card.Embeds!);
-        Assert.Equal("Avatar", embed.Title);
+        Assert.Equal(MonzeMessages.TitleAvatar, embed.Title);
         Assert.Equal(MemberNick, Assert.Single(embed.Fields!).Value);
         Assert.Equal(MemberAvatar, embed.Image?.Url);
         Assert.Contains(MonzeMessages.AvatarReplyRequired, E2EContent.Visible(E2EActions.NewMessageAfter(host, replyMissing, GeneralId)));

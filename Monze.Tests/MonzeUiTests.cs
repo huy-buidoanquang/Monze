@@ -195,7 +195,7 @@ public sealed class MonzeUiTests
             options,
             isAdmin: false,
             canManageWelcome: false);
-        Assert.Contains("owner hoặc admin", string.Join(" ", memberHelp.Select(static entry => entry.Value)), StringComparison.Ordinal);
+        Assert.Contains(MonzeMessages.WelcomeAdminOnly, string.Join(" ", memberHelp.Select(static entry => entry.Value)), StringComparison.Ordinal);
 
         var adminHelp = MonzeHelpCatalog.ForModule(
             MonzeCommandNames.Welcome,
@@ -260,7 +260,7 @@ public sealed class MonzeUiTests
 
         Assert.Null(avatar.Components);
         Assert.False(MonzeBot.HasInteractiveComponents(avatar));
-        Assert.Equal("Monze · Avatar", Parse(avatar.RawJson).GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal($"Monze · {MonzeMessages.TitleAvatar}", Parse(avatar.RawJson).GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class MonzeUiTests
         var emptyEmbed = Parse(empty.RawJson).GetProperty("embed")[0];
         Assert.Equal(MonzeMessages.TitleRole, emptyEmbed.GetProperty("title").GetString());
         Assert.Equal(MonzeEmbedColors.Warning, emptyEmbed.GetProperty("color").GetString());
-        Assert.Equal("Monze · Role", emptyEmbed.GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal($"Monze · {MonzeMessages.TitleRole}", emptyEmbed.GetProperty("footer").GetProperty("text").GetString());
         Assert.True(MonzeBot.HasInteractiveComponents(empty));
         Assert.Contains(MonzeButtonId.RoleToggle, empty.RawJson, StringComparison.Ordinal);
         var emptyToggle = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(empty.Components![0].Components[0]);
@@ -348,7 +348,8 @@ public sealed class MonzeUiTests
         {
             Assert.True(MonzeBot.HasInteractiveComponents(card));
             Assert.All(card.Components!, row => Assert.InRange(row.Components.Count, 1, 5));
-            Assert.False(string.IsNullOrWhiteSpace(Parse(card.RawJson).GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString()));
+            var embed = Parse(card.RawJson).GetProperty("embed")[0];
+            Assert.Equal(embed.GetProperty("title").GetString() != MonzeMessages.TitleMonze, embed.TryGetProperty("footer", out _));
         }
     }
 

@@ -33,7 +33,7 @@ public sealed class RoleAreaTests
         var rule = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join Developer");
         var on = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role on");
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
-        Assert.Contains("Đã lưu rule join cho role Developer.", Answer(host, rule));
+        Assert.Contains("Đã lưu quy tắc cấp vai trò Developer khi thành viên vào clan.", Answer(host, rule));
         Assert.Contains(MonzeMessages.RoleAutomationEnabled, Answer(host, on));
         Assert.True(await host.ScalarAsync<bool>("SELECT role_enabled FROM clan_settings WHERE clan_id = @clan;", ("clan", ClanId)));
         Assert.Equal("on_join", await host.ScalarAsync<string>(
@@ -59,7 +59,7 @@ public sealed class RoleAreaTests
         var remove = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*role join remove Developer");
         await E2EOracles.AssertAsync(host, off, ScenarioExpectation.Of((disable, ResponseKind.Ephemeral), (remove, ResponseKind.Ephemeral)));
         Assert.Contains(MonzeMessages.RoleAutomationDisabled, Answer(host, disable));
-        Assert.Contains("Đã xóa rule join cho role Developer.", Answer(host, remove));
+        Assert.Contains("Đã xóa quy tắc cấp vai trò Developer khi thành viên vào clan.", Answer(host, remove));
         Assert.DoesNotContain(host.Recorder.Since(off.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
         Assert.Equal(0L, await host.ScalarAsync<long>("SELECT count(*) FROM role_rule WHERE clan_id = @clan;", ("clan", ClanId)));
 
@@ -97,7 +97,7 @@ public sealed class RoleAreaTests
         var first = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.RoleAssignment, E2EOracles.Timeout, mark.Sequence);
         await ScanQuietAsync(host);
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((rule, ResponseKind.Ephemeral), (on, ResponseKind.Ephemeral)));
-        Assert.Contains("Đã lưu rule tenure cho role Veteran.", Answer(host, rule));
+        Assert.Contains("Đã lưu quy tắc cấp vai trò Veteran theo thâm niên.", Answer(host, rule));
         Assert.Equal(new[] { MemberId }, first.AddedUserIds);
         Assert.Single(host.Recorder.Since(mark.Sequence), static action => action.Kind == SimActionKind.RoleAssignment);
         Assert.Equal(new[] { AdminId, MemberId }, await GrantsAsync(host, VeteranRoleId));

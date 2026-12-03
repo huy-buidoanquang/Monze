@@ -37,7 +37,7 @@ public sealed class AvatarFeatureTests
         using var json = JsonDocument.Parse(raw);
         var embed = json.RootElement.GetProperty("embed")[0];
 
-        Assert.Equal("Avatar", embed.GetProperty("title").GetString());
+        Assert.Equal(MonzeMessages.TitleAvatar, embed.GetProperty("title").GetString());
         Assert.Contains("Clan Nick", embed.GetRawText(), StringComparison.Ordinal);
         Assert.Contains("https://cdn.example/avatar.png", embed.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("2104288434238525440", embed.GetRawText(), StringComparison.Ordinal);

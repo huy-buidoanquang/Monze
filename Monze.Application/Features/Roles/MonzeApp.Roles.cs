@@ -100,7 +100,7 @@ public sealed partial class MonzeApp
             return new CommandOutcome
             {
                 Title = MonzeMessages.TitleRole,
-                Text = removed ? $"Đã xóa rule {RoleRuleLabel(kind)} cho role {role.Label}." : MonzeMessages.RoleRuleNotFound,
+                Text = removed ? $"Đã xóa quy tắc cấp vai trò {role.Label} {RoleRuleLabel(kind)}." : MonzeMessages.RoleRuleNotFound,
                 Tone = removed ? MonzeTone.Ok : MonzeTone.Warn,
                 ShowRoleActions = true
             };
@@ -123,7 +123,7 @@ public sealed partial class MonzeApp
         return new CommandOutcome
         {
             Title = MonzeMessages.TitleRole,
-            Text = $"Đã lưu rule {RoleRuleLabel(kind)} cho role {role.Label}.",
+            Text = $"Đã lưu quy tắc cấp vai trò {role.Label} {RoleRuleLabel(kind)}.",
             Tone = MonzeTone.Ok,
             ShowRoleActions = true
         };
@@ -150,7 +150,7 @@ public sealed partial class MonzeApp
             var rule = rules[i];
             var label = labels.TryGetValue(rule.RoleId, out var resolved) && !string.IsNullOrWhiteSpace(resolved)
                 ? resolved
-                : $"Role #{i + 1}";
+                : $"Vai trò {i + 1}";
             items.Add(new RoleDashboardRule(rule.RoleId, rule.Kind, label, rule.ConditionValue));
         }
 
@@ -387,7 +387,7 @@ public sealed partial class MonzeApp
             : await _roleGateway.ResolveRoleAsync(clanId, selector, cancellationToken);
 
     private static string RoleRuleLabel(RoleRuleKind kind)
-        => kind == RoleRuleKind.Tenure ? "tenure" : "join";
+        => kind == RoleRuleKind.Tenure ? "theo thâm niên" : "khi thành viên vào clan";
 
     private static bool TryReadPositiveLong(string? value, out long result)
         => long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result) && result > 0;

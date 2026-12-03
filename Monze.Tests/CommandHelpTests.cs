@@ -60,7 +60,7 @@ public sealed class CommandHelpTests
         var member = Text(MonzeHelpCatalog.ForModule(MonzeCommandNames.Summary, options, false, false));
         var admin = Text(MonzeHelpCatalog.ForModule(MonzeCommandNames.Summary, options, true, false));
 
-        Assert.Contains("Chỉ owner hoặc admin", member, StringComparison.Ordinal);
+        Assert.Contains(MonzeMessages.SummaryAdminOnly, member, StringComparison.Ordinal);
         Assert.Contains("*summary <id>", admin, StringComparison.Ordinal);
     }
 

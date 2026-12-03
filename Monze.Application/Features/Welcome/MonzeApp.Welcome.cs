@@ -88,7 +88,7 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var settings = await _welcome.GetWelcomeAsync(clanId, cancellationToken)
@@ -140,7 +140,7 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var settings = await _welcome.GetWelcomeAsync(clanId, cancellationToken)
@@ -168,7 +168,7 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         if (!_welcomeDrafts.TryClaim(
@@ -178,7 +178,7 @@ public sealed partial class MonzeApp
                 _time.GetUtcNow(),
                 out var ticket))
         {
-            return Say(MonzeMessages.WelcomeDraftInvalid, tone: MonzeTone.Warn);
+            return Say(MonzeMessages.WelcomeDraftInvalid, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Warn);
         }
 
         try
@@ -218,7 +218,7 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var normalized = NormalizeWelcomeEmbed(draft);
@@ -235,9 +235,9 @@ public sealed partial class MonzeApp
             if (expectedVersion is not null
                 && await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
             {
-                return Say(MonzeMessages.WelcomeConfigurationChanged, tone: MonzeTone.Warn);
+                return Say(MonzeMessages.WelcomeConfigurationChanged, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Warn);
             }
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
         try
         {
@@ -270,13 +270,13 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var normalized = Limit(text, 4_000);
         if (normalized is null)
         {
-            return Say(MonzeMessages.WelcomeMessageRequired, tone: MonzeTone.Warn);
+            return Say(MonzeMessages.WelcomeMessageRequired, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Warn);
         }
 
         var version = await _welcome.SetWelcomeMessageAsync(
@@ -286,7 +286,7 @@ public sealed partial class MonzeApp
             cancellationToken);
         if (version == 0)
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
         await InvalidateWelcomeAsync(clanId, version, cancellationToken);
         return new CommandOutcome
@@ -305,13 +305,13 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var version = await _welcome.RemoveWelcomeEmbedAsync(clanId, userId, cancellationToken);
         if (version == 0)
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
         await InvalidateWelcomeAsync(clanId, version, cancellationToken);
         return new CommandOutcome
@@ -330,13 +330,13 @@ public sealed partial class MonzeApp
     {
         if (!await _authorization.IsAdminAsync(clanId, userId, cancellationToken))
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
         var version = await _welcome.RemoveWelcomeMessageAsync(clanId, userId, cancellationToken);
         if (version == 0)
         {
-            return Say(MonzeMessages.WelcomeAdminOnly, tone: MonzeTone.Error);
+            return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
         await InvalidateWelcomeAsync(clanId, version, cancellationToken);
         return new CommandOutcome
