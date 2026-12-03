@@ -22,7 +22,7 @@ public static class MonzeMessages
     public const string AiBudgetExceeded = "Clan đã dùng hết hạn mức AI hôm nay hoặc chưa được cấp hạn mức AI.";
     public const string AiInputEmpty = "Hãy nhập nội dung cần xử lý.";
     public const string AiInputTooLong = "Nội dung quá dài để AI xử lý. Hãy rút ngắn rồi thử lại.";
-    public const string AiHistoryWindow = "Tin nhắn được chọn đã quá một giờ. Hãy reply một tin nhắn gần đây hơn.";
+    public const string AiHistoryWindow = "Tin nhắn được chọn đã quá một giờ. Hãy trả lời một tin nhắn gần đây hơn.";
     public const string AiBusy = "AI đang xử lý các yêu cầu khác. Hãy thử lại sau.";
     public const string OwnerAlreadyAdmin = "Owner đã có quyền quản trị sẵn.";
     public const string DelegateAdded = "Đã thêm người được ủy quyền.";

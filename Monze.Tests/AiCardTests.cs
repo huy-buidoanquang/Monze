@@ -26,4 +26,8 @@ public sealed class AiCardTests
             Assert.DoesNotContain("provider", text, StringComparison.OrdinalIgnoreCase);
         }
     }
+
+    [Fact]
+    public void The_stale_reply_notice_says_tra_loi()
+        => Assert.DoesNotContain("reply", MonzeMessages.AiHistoryWindow, StringComparison.OrdinalIgnoreCase);
 }
