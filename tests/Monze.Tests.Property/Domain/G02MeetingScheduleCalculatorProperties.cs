@@ -101,6 +101,7 @@ public sealed class G02MeetingScheduleCalculatorProperties
             case "daily":
             {
                 TimeSpan time;
+                var start = localToday.AddDays(-1);
                 if (TimeZoneEdges.TryParseTime(item.WhenText, out var clock))
                 {
                     time = clock;
@@ -108,6 +109,7 @@ public sealed class G02MeetingScheduleCalculatorProperties
                 else if (TimeZoneEdges.TryParseDateTime(item.WhenText, out var dated))
                 {
                     time = dated.TimeOfDay;
+                    start = DateOnly.FromDateTime(dated) > start ? DateOnly.FromDateTime(dated) : start;
                 }
                 else
                 {
@@ -115,17 +117,19 @@ public sealed class G02MeetingScheduleCalculatorProperties
                 }
 
 
-                return Earliest(zone, item.Now, Enumerable.Range(-1, 10).Select(day => At(localToday.AddDays(day), time)));
+                return Earliest(zone, item.Now, Enumerable.Range(0, 10).Select(day => At(start.AddDays(day), time)));
             }
 
             default:
             {
                 DayOfWeek target;
                 TimeSpan time;
+                var start = localToday;
                 if (TimeZoneEdges.TryParseDateTime(item.WhenText, out var dated))
                 {
                     target = dated.DayOfWeek;
                     time = dated.TimeOfDay;
+                    start = DateOnly.FromDateTime(dated) > start ? DateOnly.FromDateTime(dated) : start;
                 }
                 else
                 {
@@ -137,7 +141,7 @@ public sealed class G02MeetingScheduleCalculatorProperties
                 }
 
                 return Earliest(zone, item.Now, Enumerable.Range(0, 15)
-                    .Select(day => localToday.AddDays(day))
+                    .Select(day => start.AddDays(day))
                     .Where(date => date.DayOfWeek == target)
                     .Select(date => At(date, time)));
             }

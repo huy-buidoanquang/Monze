@@ -84,6 +84,7 @@ public static class MeetingScheduleCalculator
         next = default;
         error = null;
         TimeOnly time;
+        DateOnly? start = null;
         if (TryParseTime(text, out var parsedTime))
         {
             time = parsedTime;
@@ -91,6 +92,7 @@ public static class MeetingScheduleCalculator
         else if (TryParseLocalDateTime(text, out var localDateTime))
         {
             time = TimeOnly.FromDateTime(localDateTime);
+            start = DateOnly.FromDateTime(localDateTime);
         }
         else
         {
@@ -98,8 +100,8 @@ public static class MeetingScheduleCalculator
             return false;
         }
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        return TryEarliest(today.AddDays(-1), 10, null, time, zone, now, out next, out error);
+        var from = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime).AddDays(-1);
+        return TryEarliest(start > from ? start.Value : from, 10, null, time, zone, now, out next, out error);
     }
 
     private static bool TryWeekly(
@@ -113,10 +115,12 @@ public static class MeetingScheduleCalculator
         error = null;
         DayOfWeek targetDay;
         TimeOnly time;
+        DateOnly? start = null;
         if (TryParseLocalDateTime(text, out var localDateTime))
         {
             targetDay = localDateTime.DayOfWeek;
             time = TimeOnly.FromDateTime(localDateTime);
+            start = DateOnly.FromDateTime(localDateTime);
         }
         else
         {
@@ -130,7 +134,7 @@ public static class MeetingScheduleCalculator
         }
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        return TryEarliest(today, 15, targetDay, time, zone, now, out next, out error);
+        return TryEarliest(start > today ? start.Value : today, 15, targetDay, time, zone, now, out next, out error);
     }
 
     /// <summary>
