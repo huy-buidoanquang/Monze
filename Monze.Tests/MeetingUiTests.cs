@@ -66,14 +66,14 @@ public sealed class MeetingUiTests
     }
 
     [Fact]
-    public void Meeting_schedule_form_keeps_date_picker_and_uses_text_for_clock_input()
+    public void Meeting_schedule_form_uses_text_for_date_and_clock_input()
     {
-        var root = JsonDocument.Parse(MonzeMessageBuilder.MeetingScheduleForm().RawJson).RootElement;
+        var root = JsonDocument.Parse(MonzeMessageBuilder.MeetingScheduleForm(new DateOnly(2026, 12, 3)).RawJson).RootElement;
         var fields = root.GetProperty("embed")[0].GetProperty("fields");
         var date = fields.EnumerateArray().Single(field => field.GetProperty("name").GetString() == "Ngày");
         var time = fields.EnumerateArray().Single(field => field.GetProperty("name").GetString() == "Giờ");
 
-        Assert.Equal((int)Mezon.Net.Client.MessageComponentType.DatePicker, date.GetProperty("inputs").GetProperty("type").GetInt32());
+        Assert.Equal((int)Mezon.Net.Client.MessageComponentType.Input, date.GetProperty("inputs").GetProperty("type").GetInt32());
         Assert.Equal((int)Mezon.Net.Client.MessageComponentType.Input, time.GetProperty("inputs").GetProperty("type").GetInt32());
         Assert.Equal("text", time.GetProperty("inputs").GetProperty("component").GetProperty("type").GetString());
     }
@@ -249,8 +249,7 @@ public sealed class MeetingUiTests
                     new DateTimeOffset(2026, 9, 30, 11, 30, 0, TimeSpan.Zero),
                     "Asia/Ho_Chi_Minh",
                     2)
-            ],
-            new Monze.Application.Commands.MonzeCommandOptions("*", null));
+            ]);
 
         var root = JsonDocument.Parse(content.RawJson).RootElement;
         var fields = root.GetProperty("embed")[0].GetProperty("fields");
@@ -279,7 +278,7 @@ public sealed class MeetingUiTests
 
     private static (int Shown, string? Note) ScheduleCard(IReadOnlyList<MeetingScheduleSummary> schedules)
     {
-        var content = MonzeMessageBuilder.MeetingSchedules(schedules, new MonzeCommandOptions("*", null));
+        var content = MonzeMessageBuilder.MeetingSchedules(schedules);
         var fields = JsonDocument.Parse(content.RawJson).RootElement.GetProperty("embed")[0].GetProperty("fields");
         var shown = fields.EnumerateArray().Count(static field => field.GetProperty("name").GetString()!.StartsWith('#'));
         return (shown, fields.GetArrayLength() > shown ? fields[shown].GetProperty("value").GetString() : null);

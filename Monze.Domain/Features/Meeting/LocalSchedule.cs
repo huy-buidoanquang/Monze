@@ -44,6 +44,18 @@ public static class LocalSchedule
         return true;
     }
 
+    public static DateOnly Today(DateTimeOffset now, string timeZoneId)
+    {
+        try
+        {
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(now.UtcDateTime);
+        }
+    }
+
     /// <summary>
     /// The instant as dd/MM/yyyy HH:mm in the zone, formatted with the
     /// invariant culture: the host's culture would change the separator (tr-TR)
@@ -54,7 +66,7 @@ public static class LocalSchedule
         try
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            return string.Create(CultureInfo.InvariantCulture, $"{TimeZoneInfo.ConvertTime(instant, zone):dd/MM/yyyy HH:mm} ({timeZoneId})");
+            return string.Create(CultureInfo.InvariantCulture, $"{TimeZoneInfo.ConvertTime(instant, zone):dd/MM/yyyy HH:mm}");
         }
         catch (TimeZoneNotFoundException)
         {

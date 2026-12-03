@@ -39,7 +39,7 @@ public static partial class MonzeMessageBuilder
 
         if (outcome.ShowMeetingSchedules && outcome.MeetingSchedules is not null)
         {
-            return MeetingSchedules(outcome.MeetingSchedules, options);
+            return MeetingSchedules(outcome.MeetingSchedules);
         }
 
         if (outcome.ShowRoleDashboard && outcome.RoleDashboard is not null)

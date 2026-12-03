@@ -97,7 +97,7 @@ public sealed class MeetingAreaTests
         Assert.Contains(MonzeMessages.MeetingScheduleEmpty, E2EContent.Visible(list));
         var form = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, MeetingButtonId.Schedule);
         inputs.Add(new(form, ResponseKind.Update));
-        Assert.Contains("Lên lịch meeting", E2EContent.Visible(E2EActions.LastUpdateAfter(host, form, listCard)));
+        Assert.Contains("Lên lịch họp", E2EContent.Visible(E2EActions.LastUpdateAfter(host, form, listCard)));
         var invalid = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, SubmitId(host, form, listCard),
             Form("Standup", tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "25:99", "once"));
         inputs.Add(new(invalid, ResponseKind.Update));
@@ -107,7 +107,7 @@ public sealed class MeetingAreaTests
         inputs.Add(new(once, ResponseKind.Update));
         Assert.Contains("Đã lưu lịch \"Standup\"", E2EContent.Visible(E2EActions.LastUpdateAfter(host, once, listCard)));
 
-        foreach (var (name, kind) in new[] { ("Daily sync", "daily"), ("Weekly review", "weekly") })
+        foreach (var (name, kind, scheduleKind) in new[] { ("Daily sync", "daily", Monze.Domain.MeetingScheduleKind.Daily), ("Weekly review", "weekly", Monze.Domain.MeetingScheduleKind.Weekly) })
         {
             var (_, card) = await ListAsync(host, inputs);
             var opened = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, MeetingButtonId.Schedule);
@@ -115,7 +115,7 @@ public sealed class MeetingAreaTests
             var submit = await E2EActions.ClickAsync(host, GeneralId, card, OwnerId, SubmitId(host, opened, card),
                 Form(name, tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "10:00", kind));
             inputs.Add(new(submit, ResponseKind.Update));
-            Assert.Contains($"kiểu {kind}", E2EContent.Visible(E2EActions.LastUpdateAfter(host, submit, card)));
+            Assert.Contains($": {MonzeMessages.ScheduleKindLabel(scheduleKind)}, lần tới ", E2EContent.Visible(E2EActions.LastUpdateAfter(host, submit, card)));
         }
 
         var schedules = await SchedulesAsync(host);

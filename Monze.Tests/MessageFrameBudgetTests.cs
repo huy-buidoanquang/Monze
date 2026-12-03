@@ -41,7 +41,7 @@ public sealed class MessageFrameBudgetTests
 
         var cards = new (string Name, MessageContent Content, int Entries)[]
         {
-            ("meeting", MonzeMessageBuilder.MeetingSchedules(schedules, Options), schedules.Length),
+            ("meeting", MonzeMessageBuilder.MeetingSchedules(schedules), schedules.Length),
             ("role", MonzeMessageBuilder.RoleDashboard(new RoleDashboardSummary(true, rules), Options), rules.Length),
             ("setup", MonzeMessageBuilder.SetupDashboard(new SetupDashboardSummary(delegates), Options), delegates.Length)
         };
