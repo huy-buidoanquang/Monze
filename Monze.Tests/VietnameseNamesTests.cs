@@ -37,14 +37,16 @@ public sealed class VietnameseNamesTests
         { nameof(MonzeMessages.RoleRuleInvalid), MonzeMessages.RoleRuleInvalid },
         { nameof(MonzeMessages.RoleRuleNotFound), MonzeMessages.RoleRuleNotFound },
         { nameof(MonzeMessages.RoleAutomationEnabled), MonzeMessages.RoleAutomationEnabled },
-        { nameof(MonzeMessages.RoleAutomationDisabled), MonzeMessages.RoleAutomationDisabled }
+        { nameof(MonzeMessages.RoleAutomationDisabled), MonzeMessages.RoleAutomationDisabled },
+        { nameof(MonzeMessages.AvatarUnavailable), MonzeMessages.AvatarUnavailable },
+        { nameof(MonzeMessages.AvatarReplyRequired), MonzeMessages.AvatarReplyRequired }
     };
 
     [Theory]
     [MemberData(nameof(Texts))]
     public void Texts_use_vietnamese_names_and_one_spelling(string name, string text)
         => Assert.False(
-            Regex.IsMatch(text, @"\b(meeting|summary|role|rule|welcome|embed|setup|gateway|avatar)\b|huỷ|xoá", RegexOptions.IgnoreCase),
+            Regex.IsMatch(Regex.Replace(text, @"\*[a-z]+(?: [a-z]+)*", string.Empty), @"\b(meeting|summary|role|rule|welcome|embed|setup|gateway|avatar|reply)\b|huỷ|xoá", RegexOptions.IgnoreCase),
             $"{name}: {text}");
 
     [Fact]

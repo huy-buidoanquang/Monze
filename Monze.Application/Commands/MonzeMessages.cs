@@ -64,8 +64,8 @@ public static class MonzeMessages
     public const string TemporaryFailure = "Lệnh gặp lỗi tạm thời. Hãy thử lại sau.";
     public const string InteractionExpired = "Tương tác đã hết hạn hoặc không thuộc về bạn. Hãy chạy lại lệnh.";
     public const string AvatarNotFound = "Không tìm thấy người dùng trong clan này.";
-    public const string AvatarUnavailable = "Người dùng này chưa có avatar công khai.";
-    public const string AvatarReplyRequired = "Hãy reply một tin nhắn rồi dùng *avatar reply message.";
+    public const string AvatarUnavailable = "Người dùng này chưa có ảnh đại diện công khai.";
+    public const string AvatarReplyRequired = "Hãy trả lời một tin nhắn bằng lệnh *avatar reply message.";
     public const string MemberFallbackLabel = "thành viên";
     public const string DefaultWelcomeText = "Chào mừng bạn đến clan. Hãy xem kênh hướng dẫn và đọc quy định của clan.";
 
