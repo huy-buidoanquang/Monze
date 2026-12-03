@@ -100,8 +100,8 @@ public sealed class MeetingSummaryComposer(IUserProfileRepository userProfiles, 
         }
 
         var label = CleanLabel(context.VoiceChannelLabel);
-        var title = $"TÓM TẮT HỘI THOẠI #{context.SessionId} (🔊 {label})";
-        var actionTitle = $"CÁC ĐẦU MỤC CÔNG VIỆC #{context.SessionId} (🔊 {label})";
+        var title = $"Tóm tắt cuộc họp #{context.SessionId} · 🔊 {label}";
+        var actionTitle = $"Việc cần làm sau cuộc họp #{context.SessionId} · 🔊 {label}";
         var transcriptUrl = $"https://mezon.ai/developers/transcript-calls/{Uri.EscapeDataString(result.RoomId)}";
         var description = FormatDescription(start.Value, end.Value);
         var participants = FormatParticipants(result, labels);
@@ -122,7 +122,7 @@ public sealed class MeetingSummaryComposer(IUserProfileRepository userProfiles, 
             content,
             transcriptUrl,
             actions.Length == 0
-                ? [new MeetingSummaryActionItem(string.Empty, "Chưa có đầu mục công việc.")]
+                ? [new MeetingSummaryActionItem(string.Empty, "Chưa có việc cần làm.")]
                 : actions);
 
         string FormatActions(IReadOnlyList<string> items)
@@ -204,7 +204,7 @@ public sealed class MeetingSummaryComposer(IUserProfileRepository userProfiles, 
             time = $"{FormatClock(localStart)} ({FormatShortDate(localStart)}) - {FormatClock(localEnd)} ({FormatShortDate(localEnd)})";
         }
 
-        return $"{date}\nCuộc hội thoại diễn ra trong {durationText}. {time}";
+        return $"{date}\nCuộc họp diễn ra trong {durationText}. {time}";
     }
 
     private static string FormatDuration(TimeSpan duration)
@@ -246,7 +246,7 @@ public sealed class MeetingSummaryComposer(IUserProfileRepository userProfiles, 
     }
 
     private static string FormatClock(DateTimeOffset value)
-        => value.ToString("hh:mm tt", CultureInfo.InvariantCulture);
+        => value.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private static string FormatShortDate(DateTimeOffset value)
         => value.ToString("dd/MM", CultureInfo.InvariantCulture);

@@ -31,12 +31,12 @@ public static class MonzeMessages
     public const string DelegateNotFound = "Người này không có trong danh sách ủy quyền.";
     public const string DelegateMustBeClanMember = "Chỉ có thể thêm thành viên hiện đang thuộc clan làm admin.";
     public const string VoiceClaimConflict = "Phòng voice vừa được giữ bởi meeting khác. Hãy thử lại sau.";
-    public const string MeetingAgentInstruction = "Hãy bật Agent để bắt đầu tóm tắt cuộc hội thoại. Kết quả sẽ được gửi về sau khi cuộc hội thoại kết thúc.";
+    public const string MeetingAgentInstruction = "Muốn có bản tóm tắt, hãy bật Mezon Agent trong phòng voice. Monze sẽ gửi bản tóm tắt sau khi cuộc họp kết thúc.";
     public const string InvalidTime = "Thời điểm không hợp lệ.";
     public const string MeetingScheduleNotFound = "Không tìm thấy lịch họp đang chờ trong kênh này.";
     public const string MeetingScheduleCancelled = "Đã hủy lịch họp.";
     public const string MeetingScheduleEmpty = "Chưa có lịch họp đang chờ trong kênh này.";
-    public const string NoSummary = "Chưa có kết quả summary cho phòng này.";
+    public const string NoSummary = "Chưa có bản tóm tắt cho cuộc họp này.";
     public const string SummaryFailed = "Không thể lấy bản tóm tắt sau nhiều lần thử. Hãy bật Agent lại hoặc tra cứu lại sau khi có dữ liệu.";
     public const string SummaryAdminOnly = "Chỉ owner hoặc admin mới được tra cứu summary.";
     public const string WelcomeEnabled = "Đã bật welcome.";

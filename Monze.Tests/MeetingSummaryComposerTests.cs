@@ -36,8 +36,8 @@ public sealed class MeetingSummaryComposerTests
 
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         Assert.Equal(
-            "Thứ 5, ngày 01 tháng 10 năm 2026\nCuộc hội thoại diễn ra trong 1 giờ. 04:00 PM - 05:00 PM",
-            root.GetProperty("embed")[0].GetProperty("description").GetString());
+            "Thứ 5, ngày 01 tháng 10 năm 2026\nCuộc họp diễn ra trong 1 giờ. 16:00 - 17:00",
+            root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public sealed class MeetingSummaryComposerTests
         Assert.NotNull(delivery);
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         Assert.Contains(
-            "Cuộc hội thoại diễn ra trong 1 phút.",
-            root.GetProperty("embed")[0].GetProperty("description").GetString(),
+            "Cuộc họp diễn ra trong 1 phút.",
+            root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString(),
             StringComparison.Ordinal);
     }
 
@@ -97,7 +97,7 @@ public sealed class MeetingSummaryComposerTests
 
         var summary = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         var actions = JsonDocument.Parse(delivery.ActionItemsContentJson).RootElement;
-        var participantText = summary.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString();
+        var participantText = summary.GetProperty("embed")[0].GetProperty("fields")[1].GetProperty("value").GetString();
         var actionName = actions.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("name").GetString();
         Assert.Contains("Thành viên 1", participantText, StringComparison.Ordinal);
         Assert.DoesNotContain("- 100:", participantText, StringComparison.Ordinal);
@@ -138,7 +138,7 @@ public sealed class MeetingSummaryComposerTests
         Assert.NotNull(delivery);
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         var participants = root.GetProperty("embed")[0]
-            .GetProperty("fields")[0]
+            .GetProperty("fields")[1]
             .GetProperty("value")
             .GetString();
         Assert.Contains("- Người nghe: 0 giây (0%)", participants, StringComparison.Ordinal);
@@ -180,14 +180,14 @@ public sealed class MeetingSummaryComposerTests
         var summary = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         var actions = JsonDocument.Parse(delivery.ActionItemsContentJson).RootElement;
         var participants = summary.GetProperty("embed")[0]
-            .GetProperty("fields")[0]
+            .GetProperty("fields")[1]
             .GetProperty("value")
             .GetString();
         var actionFields = actions.GetProperty("embed")[0].GetProperty("fields");
         Assert.Contains("Thành viên 100", participants, StringComparison.Ordinal);
         Assert.DoesNotContain(MezonAgentIdentity.UserIdText, participants, StringComparison.Ordinal);
         Assert.DoesNotContain("Nội bộ Agent", actions.GetRawText(), StringComparison.Ordinal);
-        Assert.Equal("Chưa có đầu mục công việc.", actionFields[0].GetProperty("value").GetString());
+        Assert.Equal("Chưa có việc cần làm.", actionFields[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -222,8 +222,8 @@ public sealed class MeetingSummaryComposerTests
 
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         Assert.Equal(
-            "Chủ nhật, ngày 04 tháng 10 năm 2026\nCuộc hội thoại diễn ra trong 10 phút. 04:00 PM - 04:10 PM",
-            root.GetProperty("embed")[0].GetProperty("description").GetString());
+            "Chủ nhật, ngày 04 tháng 10 năm 2026\nCuộc họp diễn ra trong 10 phút. 16:00 - 16:10",
+            root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -258,10 +258,10 @@ public sealed class MeetingSummaryComposerTests
 
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         var embed = root.GetProperty("embed")[0];
-        Assert.Equal("TÓM TẮT HỘI THOẠI #42 (🔊 voice-room)", embed.GetProperty("title").GetString());
+        Assert.Equal("Tóm tắt cuộc họp #42 · 🔊 voice-room", embed.GetProperty("title").GetString());
         Assert.Equal(
-            "Thứ 5, ngày 01 tháng 10 năm 2026 - Thứ 6, ngày 02 tháng 10 năm 2026\nCuộc hội thoại diễn ra trong 8 giờ 10 phút. 11:10 PM (01/10) - 07:20 AM (02/10)",
-            embed.GetProperty("description").GetString());
+            "Thứ 5, ngày 01 tháng 10 năm 2026 - Thứ 6, ngày 02 tháng 10 năm 2026\nCuộc họp diễn ra trong 8 giờ 10 phút. 23:10 (01/10) - 07:20 (02/10)",
+            embed.GetProperty("fields")[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -297,7 +297,7 @@ public sealed class MeetingSummaryComposerTests
         Assert.NotNull(delivery);
         var root = JsonDocument.Parse(delivery!.SummaryContentJson).RootElement;
         Assert.Equal(
-            "TÓM TẮT HỘI THOẠI #88 (🔊 voice-room)",
+            "Tóm tắt cuộc họp #88 · 🔊 voice-room",
             root.GetProperty("embed")[0].GetProperty("title").GetString());
     }
 

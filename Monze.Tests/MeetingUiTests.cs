@@ -86,16 +86,16 @@ public sealed class MeetingUiTests
         var scheduledRoot = JsonDocument.Parse(scheduled.RawJson).RootElement;
 
         Assert.Equal(
-            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
+            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.",
             scheduledRoot.GetProperty("t").GetString());
         Assert.Equal("42", scheduledRoot.GetProperty("hg")[0].GetProperty("channelId").GetString());
         Assert.Equal(1, scheduledRoot.GetProperty("embed").GetArrayLength());
-        Assert.Equal("Monze · Meeting", scheduledRoot.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal("Monze · Cuộc họp", scheduledRoot.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
 
         var bare = MonzeMessageBuilder.MeetingInvitation(new MeetingInvitation(42, "voice-room"));
         var bareRoot = JsonDocument.Parse(bare.RawJson).RootElement;
         Assert.Equal(1, bareRoot.GetProperty("embed").GetArrayLength());
-        Assert.Equal("Cuộc hội thoại", bareRoot.GetProperty("embed")[0].GetProperty("title").GetString());
+        Assert.Equal("Cuộc họp", bareRoot.GetProperty("embed")[0].GetProperty("title").GetString());
         Assert.Equal("Phòng voice", bareRoot.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("name").GetString());
         Assert.Equal("voice-room", bareRoot.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
     }
@@ -109,14 +109,14 @@ public sealed class MeetingUiTests
         var root = JsonDocument.Parse(content.RawJson).RootElement;
 
         Assert.Equal(
-            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
+            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.",
             root.GetProperty("t").GetString());
         Assert.Equal(
-            "Cuộc hội thoại được lên lịch: Sprint Review",
+            "Cuộc họp: Sprint Review",
             root.GetProperty("embed")[0].GetProperty("title").GetString());
         Assert.Equal(
             MonzeMessages.MeetingAgentInstruction,
-            root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
+            root.GetProperty("embed")[0].GetProperty("description").GetString());
         Assert.Equal(1, root.GetProperty("hg").GetArrayLength());
         Assert.Equal(31, root.GetProperty("hg")[0].GetProperty("s").GetInt32());
         Assert.Equal(41, root.GetProperty("hg")[0].GetProperty("e").GetInt32());
@@ -133,12 +133,12 @@ public sealed class MeetingUiTests
         var root = JsonDocument.Parse(content.RawJson).RootElement;
 
         Assert.Equal(
-            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.",
+            "@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.",
             root.GetProperty("t").GetString());
-        Assert.Equal("Cuộc hội thoại", root.GetProperty("embed")[0].GetProperty("title").GetString());
+        Assert.Equal("Cuộc họp", root.GetProperty("embed")[0].GetProperty("title").GetString());
         Assert.Equal(
             MonzeMessages.MeetingAgentInstruction,
-            root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString());
+            root.GetProperty("embed")[0].GetProperty("description").GetString());
         Assert.Equal(1, root.GetProperty("hg").GetArrayLength());
         Assert.Equal(31, root.GetProperty("hg")[0].GetProperty("s").GetInt32());
         Assert.Equal(41, root.GetProperty("hg")[0].GetProperty("e").GetInt32());
@@ -151,9 +151,9 @@ public sealed class MeetingUiTests
     {
         var delivery = MonzeMessageBuilder.MeetingSummaryMessages(
             new MeetingSummaryPresentation(
-                "TÓM TẮT HỘI THOẠI #42 (🔊 voice-room)",
-                "CÁC ĐẦU MỤC CÔNG VIỆC #42 (🔊 voice-room)",
-                "Thứ 5, ngày 01 tháng 10 năm 2026\nCuộc hội thoại diễn ra trong 30 phút. 04:10 PM - 04:40 PM",
+                "Tóm tắt cuộc họp #42 · 🔊 voice-room",
+                "Việc cần làm sau cuộc họp #42 · 🔊 voice-room",
+                "Thứ 5, ngày 01 tháng 10 năm 2026\nCuộc họp diễn ra trong 30 phút. 16:10 - 16:40",
                 "- Clan Nick: 2 phút (50%)",
                 "Nội dung",
                 "https://mezon.ai/developers/transcript-calls/room-1",
@@ -164,22 +164,22 @@ public sealed class MeetingUiTests
         var actions = JsonDocument.Parse(delivery.ActionItemsContentJson).RootElement;
 
         Assert.Equal(
-            "TÓM TẮT HỘI THOẠI #42 (🔊 voice-room)",
+            "Tóm tắt cuộc họp #42 · 🔊 voice-room",
             summary.GetProperty("embed")[0].GetProperty("title").GetString());
         Assert.Equal(
-            "CÁC ĐẦU MỤC CÔNG VIỆC #42 (🔊 voice-room)",
+            "Việc cần làm sau cuộc họp #42 · 🔊 voice-room",
             actions.GetProperty("embed")[0].GetProperty("title").GetString());
-        Assert.Equal("Người tham gia", summary.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("name").GetString());
+        Assert.Equal("Người tham gia", summary.GetProperty("embed")[0].GetProperty("fields")[1].GetProperty("name").GetString());
         Assert.Equal("Clan Nick", actions.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("name").GetString());
         Assert.Equal(
-            summary.GetProperty("embed")[0].GetProperty("description").GetString(),
+            summary.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString(),
             actions.GetProperty("embed")[0].GetProperty("description").GetString());
         Assert.Equal(99, summary.GetProperty("rpl").GetInt64());
         Assert.False(actions.TryGetProperty("rpl", out _));
         Assert.True(MonzeEmbedColors.IsInformational(summary.GetProperty("embed")[0].GetProperty("color").GetString()!));
         Assert.True(MonzeEmbedColors.IsInformational(actions.GetProperty("embed")[0].GetProperty("color").GetString()!));
-        Assert.Equal("Monze · Meeting", summary.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
-        Assert.Equal("Monze · Meeting", actions.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal("Monze · Cuộc họp", summary.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
+        Assert.Equal("Monze · Cuộc họp", actions.GetProperty("embed")[0].GetProperty("footer").GetProperty("text").GetString());
         var parsedSummary = Mezon.Net.Client.MessageContent.Parse(delivery.SummaryContentJson);
         Assert.False(MonzeBot.HasInteractiveComponents(parsedSummary));
         var link = Assert.IsType<Mezon.Net.Client.ButtonMessageComponent>(Assert.Single(Assert.Single(parsedSummary.Components!).Components));
@@ -196,7 +196,7 @@ public sealed class MeetingUiTests
             summarizing: false);
         var root = JsonDocument.Parse(content.RawJson).RootElement;
 
-        Assert.Equal("@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.", root.GetProperty("t").GetString());
+        Assert.Equal("@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.", root.GetProperty("t").GetString());
         Assert.Equal(1, root.GetProperty("hg").GetArrayLength());
         Assert.Equal(31, root.GetProperty("hg")[0].GetProperty("s").GetInt32());
         Assert.Equal(41, root.GetProperty("hg")[0].GetProperty("e").GetInt32());
@@ -214,9 +214,9 @@ public sealed class MeetingUiTests
             summarizing: true);
         var root = JsonDocument.Parse(content.RawJson).RootElement;
 
-        Assert.Equal("@here Mọi người tham gia phòng voice-room để bắt đầu cuộc hội thoại.", root.GetProperty("t").GetString());
-        Assert.Equal("Mezon Agent", root.GetProperty("embed")[0].GetProperty("title").GetString());
-        Assert.Contains("Đang tóm tắt", root.GetProperty("embed")[0].GetProperty("fields")[0].GetProperty("value").GetString(), StringComparison.Ordinal);
+        Assert.Equal("@here Mọi người tham gia phòng voice-room để bắt đầu cuộc họp.", root.GetProperty("t").GetString());
+        Assert.Equal("Cuộc họp: Sprint Review", root.GetProperty("embed")[0].GetProperty("title").GetString());
+        Assert.Contains("Đang tóm tắt", root.GetProperty("embed")[0].GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

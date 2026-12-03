@@ -121,7 +121,7 @@ public sealed class ScheduleWorkflowTests
         var invitation = await host.Recorder.WaitForAsync(static action => action.Kind == SimActionKind.SendMessage && action.MentionEveryone, E2EOracles.Timeout, reclaim.Sequence);
         await E2EActions.WaitUntilAsync(host, async () => await host.ScalarAsync<string>("SELECT status FROM meeting_schedule WHERE title = 'Stale';") == "completed", "the stale schedule to complete");
         await E2EOracles.AssertAsync(host, reclaim, new ScenarioExpectation { OtherOutputs = 1 });
-        Assert.StartsWith("Cuộc hội thoại được lên lịch: Stale", E2EContent.Parse(invitation).Embeds![0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("Cuộc họp: Stale", E2EContent.Parse(invitation).Embeds![0].Title, StringComparison.Ordinal);
         Assert.Equal(new object?[] { "Stale", "suggested" }, Assert.Single(await host.RowsAsync("SELECT meeting_title, status FROM meeting_session WHERE clan_id = @clan;", ("clan", ClanId))));
         await E2EOracles.AssertInvariantsAsync(host);
     }
