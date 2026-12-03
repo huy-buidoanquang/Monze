@@ -14,6 +14,9 @@ public sealed partial class MonzeBot
         MessageContent content)
         => UpdatePrivateInteractionAsync(context, content);
 
+    private MessageContent ScheduleForm(string? error = null)
+        => MonzeMessageBuilder.MeetingScheduleForm(LocalSchedule.Today(_time.GetUtcNow(), "Asia/Ho_Chi_Minh"), error);
+
     private async Task HandleMeetingScheduleFormAsync(IInteractionContext context)
     {
         if (!await EnsurePrivateInteractionAsync(context))
@@ -21,7 +24,7 @@ public sealed partial class MonzeBot
             return;
         }
 
-        await UpdateMeetingMessageAsync(context, MonzeMessageBuilder.MeetingScheduleForm());
+        await UpdateMeetingMessageAsync(context, ScheduleForm());
     }
 
     private async Task HandleMeetingScheduleSubmitAsync(IInteractionContext context)
@@ -45,7 +48,7 @@ public sealed partial class MonzeBot
             {
                 await UpdateMeetingMessageAsync(
                     context,
-                    MonzeMessageBuilder.MeetingScheduleForm("Hãy nhập đủ thông tin lịch họp."));
+                    ScheduleForm("Hãy nhập đủ thông tin lịch họp."));
                 return;
             }
 
@@ -61,7 +64,7 @@ public sealed partial class MonzeBot
                     "Meeting schedule form validation failed: {Error}; Input={Input}",
                     error,
                     MeetingScheduleFormParser.DescribeInput(button.ExtraData));
-                await UpdateMeetingMessageAsync(context, MonzeMessageBuilder.MeetingScheduleForm(error));
+                await UpdateMeetingMessageAsync(context, ScheduleForm(error));
                 return;
             }
 
@@ -124,7 +127,7 @@ public sealed partial class MonzeBot
             {
                 await UpdateMeetingMessageAsync(
                     context,
-                    MonzeMessageBuilder.MeetingScheduleForm("Không thể lưu lịch lúc này. Vui lòng thử lại."));
+                    ScheduleForm("Không thể lưu lịch lúc này. Vui lòng thử lại."));
             }
             catch (Exception updateException)
             {

@@ -114,6 +114,7 @@ public sealed class G21G31MessageBuilderProperties
                 var ids = Ids(content);
                 var title = content.Embeds![0].Title;
                 var fieldCount = content.Embeds[0].Fields?.Count ?? 0;
+                var bodyCount = fieldCount + (string.IsNullOrEmpty(content.Embeds[0].Description) ? 0 : 1);
                 var correct = expected switch
                 {
                     "help" => title != OutcomeTitle,
@@ -122,10 +123,10 @@ public sealed class G21G31MessageBuilderProperties
                     "schedules" => ids.Contains(MeetingButtonId.StartNow)
                         && FitsList(
                             content,
-                            outcome.MeetingSchedules!.Count == 0 ? fieldCount - 1 : ScheduleFields(content),
+                            outcome.MeetingSchedules!.Count == 0 ? bodyCount - 1 : ScheduleFields(content),
                             ids.Count(static id => id.StartsWith(MeetingButtonId.CancelPrefix, StringComparison.Ordinal)),
                             outcome.MeetingSchedules.Count)
-                        && fieldCount == Math.Max(1, ScheduleFields(content) + (ScheduleFields(content) < outcome.MeetingSchedules.Count ? 1 : 0)),
+                        && bodyCount == Math.Max(1, ScheduleFields(content) + (ScheduleFields(content) < outcome.MeetingSchedules.Count ? 1 : 0)),
                     "role-dashboard" => ids.Contains(MonzeButtonId.RoleToggle)
                         && FitsList(
                             content,
@@ -186,7 +187,7 @@ public sealed class G21G31MessageBuilderProperties
         var contents = Gen.OneOf(
             Gen.Const(MonzeMessageBuilder.Card("Tiêu đề", "Nội dung", MonzeTone.Info)),
             Gen.Const(MonzeMessageBuilder.MeetingSummary("Tóm tắt", 9)),
-            Gen.Const(MonzeMessageBuilder.MeetingSchedules(Schedules(3), MonzeCommandOptions.Default)));
+            Gen.Const(MonzeMessageBuilder.MeetingSchedules(Schedules(3))));
         PropertyRun.Run(
             "G31",
             Gen.Select(contents, Gen.OneOf(Gen.Long[-5, 0], Gen.Const(9L), Gen.Long[1, long.MaxValue])),

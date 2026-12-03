@@ -91,9 +91,9 @@ public sealed partial class G23MessageFormatterProperties
                 var help = MonzeMessages.MonzeHelp(commandOptions, isAdmin: id % 2 == 0);
                 var helpCommand = commandOptions.HasRoot ? $"{commandOptions.Prefix}{commandOptions.Root} help" : $"{commandOptions.Prefix}help";
                 var tags = new Dictionary<string, string> { ["root"] = commandOptions.HasRoot ? "root" : "rootless", ["kind"] = kind.ToString() };
-                var ok = saved.Contains($"kiểu {kind.ToString().ToLowerInvariant()}", StringComparison.Ordinal)
+                var ok = saved.Contains($": {MonzeMessages.ScheduleKindLabel(kind)}, ", StringComparison.Ordinal)
                     && saved.Contains($"\"{name}\"", StringComparison.Ordinal)
-                    && saved.Contains("(Asia/Ho_Chi_Minh)", StringComparison.Ordinal)
+                    && saved.EndsWith("lần tới 08/10/2026 10:00.", StringComparison.Ordinal)
                     && unknown.Contains(helpCommand, StringComparison.Ordinal)
                     && help.Contains(helpCommand, StringComparison.Ordinal);
                 return PropertyResult.Check(ok, $"{kind} #{id} prefix='{commandOptions.Prefix}' root='{commandOptions.Root}'", tags, () => $"saved='{saved}' unknown='{unknown}' help='{help}'");

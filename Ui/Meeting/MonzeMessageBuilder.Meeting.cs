@@ -152,20 +152,17 @@ public static partial class MonzeMessageBuilder
             .AddEmbed(embed)
             .Build();
     }
-    public static MessageContent MeetingSchedules(
-        IReadOnlyList<MeetingScheduleSummary> schedules,
-        MonzeCommandOptions options)
-        => LargestFitting(Math.Min(MeetingScheduleCard.MaxShown, schedules.Count), shown => MeetingSchedules(schedules, options, shown));
+    public static MessageContent MeetingSchedules(IReadOnlyList<MeetingScheduleSummary> schedules)
+        => LargestFitting(Math.Min(MeetingScheduleCard.MaxShown, schedules.Count), shown => MeetingSchedules(schedules, shown));
 
     private static MessageContent MeetingSchedules(
         IReadOnlyList<MeetingScheduleSummary> schedules,
-        MonzeCommandOptions options,
         int shown)
     {
         var fields = new List<MessageEmbedField>(shown + 1);
         if (schedules.Count == 0)
         {
-            fields.Add(new MessageEmbedField("Lịch họp", MonzeMessages.MeetingScheduleEmpty));
+            fields.Add(new MessageEmbedField(string.Empty, MonzeMessages.MeetingScheduleEmpty));
         }
         else
         {
@@ -174,7 +171,7 @@ public static partial class MonzeMessageBuilder
                 var schedule = schedules[i];
                 fields.Add(new MessageEmbedField(
                     $"#{schedule.Id} · {TrimLabel(schedule.Name)}",
-                    $"Lần tới: {FormatScheduleTime(schedule)}\nKiểu: {FormatScheduleKind(schedule)}\n{options.DirectCommand(MonzeCommandNames.Meeting, "cancel", schedule.Id.ToString())}"));
+                    $"Lần tới: {FormatScheduleTime(schedule)}\nTần suất: {MonzeMessages.ScheduleKindLabel(schedule.Kind)}"));
             }
 
             if (shown < schedules.Count)
@@ -192,7 +189,7 @@ public static partial class MonzeMessageBuilder
             .AddButton(MeetingButtonId.StartNow, "Bắt đầu ngay", style: (int)MessageButtonStyle.Success)
             .AddButton(MeetingButtonId.Schedule, "Lên lịch", style: (int)MessageButtonStyle.Primary)
             .AddButton(MeetingButtonId.Refresh, "Làm mới", style: (int)MessageButtonStyle.Secondary)
-            .AddButton(MeetingButtonId.Help, "Hướng dẫn", style: (int)MessageButtonStyle.Primary)
+            .AddButton(MeetingButtonId.Help, "Hướng dẫn", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents());
 
         for (var offset = 0; offset < shown; offset += 5)
@@ -204,7 +201,7 @@ public static partial class MonzeMessageBuilder
                 row.AddButton(
                     MeetingButtonId.CancelFor(schedules[i].Id),
                     $"Hủy #{schedules[i].Id}",
-                    style: (int)MessageButtonStyle.Danger);
+                    style: (int)MessageButtonStyle.Secondary);
             }
 
             rows.Add(row.BuildComponents());
@@ -225,12 +222,12 @@ public static partial class MonzeMessageBuilder
         => BuildWithRows(
             MonzeMessages.TitleMeeting,
             MonzeEmbedColors.For(MonzeTone.Warn),
-            [new MessageEmbedField("Lịch họp", MonzeMessages.SchedulePostponed(name, scheduleId))],
+            [new MessageEmbedField(string.Empty, MonzeMessages.SchedulePostponed(name, scheduleId))],
             [new ButtonBuilder()
                 .AddButton(MeetingButtonId.CancelFor(scheduleId), $"Hủy #{scheduleId}", style: (int)MessageButtonStyle.Danger)
                 .BuildComponents()]);
 
-    public static MessageContent MeetingScheduleForm(string? error = null)
+    public static MessageContent MeetingScheduleForm(DateOnly today, string? error = null)
     {
         var fields = new List<MessageEmbedField>(5);
         if (!string.IsNullOrWhiteSpace(error))
@@ -247,11 +244,16 @@ public static partial class MonzeMessageBuilder
                 required: true)));
         fields.Add(new MessageEmbedField(
             "Ngày",
-            "Chọn ngày theo dd/MM/yyyy.",
-            input: new DatePickerMessageComponent(MeetingButtonId.ScheduleDate)));
+            "Nhập theo dd/MM/yyyy.",
+            input: new InputMessageComponent(
+                MeetingButtonId.ScheduleDate,
+                "dd/MM/yyyy",
+                inputType: "text",
+                defaultValue: today.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                required: true)));
         fields.Add(new MessageEmbedField(
             "Giờ",
-            "Nhập theo HH:mm, múi giờ Asia/Ho_Chi_Minh.",
+            "Giờ Việt Nam, nhập theo HH:mm.",
             input: new InputMessageComponent(
                 MeetingButtonId.ScheduleTime,
                 "18:30",
@@ -271,10 +273,10 @@ public static partial class MonzeMessageBuilder
 
         var actions = new ButtonBuilder()
             .AddButton(MeetingButtonId.ScheduleSubmitPrefix + Guid.NewGuid().ToString("N"), "Lưu lịch", style: (int)MessageButtonStyle.Success)
-            .AddButton(MeetingButtonId.ScheduleCancel, "Huỷ", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MeetingButtonId.ScheduleCancel, "Hủy", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
         return BuildWithRows(
-            "Lên lịch meeting",
+            "Lên lịch họp",
             MonzeEmbedColors.For(MonzeTone.Info),
             fields,
             [actions]);
@@ -289,14 +291,6 @@ public static partial class MonzeMessageBuilder
 
     private static string FormatScheduleTime(MeetingScheduleSummary schedule)
         => LocalSchedule.Describe(schedule.NextRunAt, schedule.TimeZoneId);
-
-    private static string FormatScheduleKind(MeetingScheduleSummary schedule)
-        => schedule.Kind switch
-            {
-                MeetingScheduleKind.Daily => "hằng ngày",
-                MeetingScheduleKind.Weekly => "hằng tuần",
-                _ => "một lần"
-            };
 
     private static string TrimLabel(string value)
     {

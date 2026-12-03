@@ -77,7 +77,15 @@ public static class MonzeMessages
         MeetingScheduleKind kind,
         DateTimeOffset next,
         string timeZoneId)
-        => $"Đã lưu lịch \"{name}\" (#{id}), kiểu {kind.ToString().ToLowerInvariant()}, lần tới {LocalSchedule.Describe(next, timeZoneId)}.";
+        => $"Đã lưu lịch \"{name}\" (#{id}): {ScheduleKindLabel(kind)}, lần tới {LocalSchedule.Describe(next, timeZoneId)}.";
+
+    public static string ScheduleKindLabel(MeetingScheduleKind kind)
+        => kind switch
+        {
+            MeetingScheduleKind.Daily => "hằng ngày",
+            MeetingScheduleKind.Weekly => "hằng tuần",
+            _ => "một lần"
+        };
 
     /// <summary>CAND-27: the creator's other schedules in the channel less than 30 minutes from the new one.</summary>
     public static string ScheduleOverlap(IReadOnlyList<MeetingScheduleSummary> schedules)

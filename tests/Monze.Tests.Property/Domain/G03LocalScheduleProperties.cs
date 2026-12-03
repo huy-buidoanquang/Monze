@@ -77,7 +77,7 @@ public sealed class G03LocalScheduleProperties
                 }
 
                 var description = Cultures.Run(item.Culture, () => LocalSchedule.Describe(utc, item.Zone));
-                var invariant = $"{item.Local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} ({item.Zone})";
+                var invariant = item.Local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
                 return PropertyResult.Check(description == invariant, input, tags, () => $"Describe printed '{description}', expected '{invariant}'");
             },
             iterations: 80_000,

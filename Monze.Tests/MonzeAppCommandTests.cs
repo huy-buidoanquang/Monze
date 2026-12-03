@@ -571,7 +571,7 @@ public sealed class MonzeAppCommandTests
             CancellationToken.None);
 
         Assert.Equal(MonzeTone.Ok, scheduled.Tone);
-        Assert.Contains("18:30 (Asia/Ho_Chi_Minh)", scheduled.Text, StringComparison.Ordinal);
+        Assert.Contains("18:30.", scheduled.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("UTC", scheduled.Text, StringComparison.Ordinal);
     }
 
