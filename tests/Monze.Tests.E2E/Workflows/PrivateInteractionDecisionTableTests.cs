@@ -39,7 +39,7 @@ public sealed class PrivateInteractionDecisionTableTests(ITestOutputHelper outpu
         await E2EOracles.AssertAsync(host, setup, ScenarioExpectation.Of(
             (memberList, ResponseKind.Ephemeral),
             (member2List, ResponseKind.Ephemeral),
-            (refused, ResponseKind.Reply)));
+            (refused, ResponseKind.Ephemeral)));
         var card = E2EActions.NewMessageAfter(host, memberList, GeneralId).MessageId;
         var publicReply = E2EActions.NewMessageAfter(host, refused, GeneralId).MessageId;
 

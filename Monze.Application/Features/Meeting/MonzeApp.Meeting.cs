@@ -59,7 +59,7 @@ public sealed partial class MonzeApp
         var voice = await pickVoice(cancellationToken);
         if (voice is null)
         {
-            return Say(MonzeMessages.NoVoiceRoom);
+            return Say(MonzeMessages.NoVoiceRoom, title: MonzeMessages.TitleMeeting, tone: MonzeTone.Warn);
         }
 
         var sessionId = await _meeting.CreateMeetingAsync(clanId, channelId, userId, null, cancellationToken);
@@ -98,7 +98,7 @@ public sealed partial class MonzeApp
                 out var next,
                 out var error))
         {
-            return Say(error ?? MonzeMessages.InvalidTime);
+            return Say(error ?? MonzeMessages.InvalidTime, title: MonzeMessages.TitleMeeting, tone: MonzeTone.Warn);
         }
 
         // CAND-27: warn about the creator's other schedules here (all of them for an admin) that

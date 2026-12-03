@@ -80,7 +80,7 @@ public sealed class CommandRoutingAreaTests
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((help, ResponseKind.Ephemeral), (setup, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((help, ResponseKind.Ephemeral), (setup, ResponseKind.Ephemeral)).Inputs,
             Unauthorized = true
         });
         // The owner sees the owner's menu and is refused only because the

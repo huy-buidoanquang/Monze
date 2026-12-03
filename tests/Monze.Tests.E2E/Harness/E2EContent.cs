@@ -48,6 +48,10 @@ internal static class E2EContent
     /// select, input, date picker, radio), the rule ReplyCommandAsync uses
     /// to answer privately.
     /// </summary>
+    public static bool IsNotice(MessageContent content)
+        => content.Embeds is { Count: > 0 } embeds
+            && embeds[0].Color is Monze.Ui.MonzeEmbedColors.Warning or Monze.Ui.MonzeEmbedColors.Error;
+
     public static bool IsInteractive(MessageContent content)
     {
         static bool Interactive(MessageComponent component)

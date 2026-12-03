@@ -37,7 +37,7 @@ public sealed class RateLimitAreaTests
         await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of(
             (first, ResponseKind.Ephemeral),
             (second, ResponseKind.Ephemeral),
-            (limited, ResponseKind.Reply),
+            (limited, ResponseKind.Ephemeral),
             (other, ResponseKind.Ephemeral),
             (again, ResponseKind.Ephemeral)));
         var answer = E2EActions.NewMessageAfter(host, limited, GeneralId);

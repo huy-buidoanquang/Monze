@@ -71,7 +71,7 @@ public sealed class MeetingAreaTests
         await host.Inbound.VoiceLeaveAsync(ClanId, VoiceId, Member2Id);
         var free = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*meeting now");
 
-        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((busy, ResponseKind.Reply), (free, ResponseKind.Public)));
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((busy, ResponseKind.Ephemeral), (free, ResponseKind.Public)));
         Assert.Contains(MonzeMessages.NoVoiceRoom, Answer(host, busy));
         var suggestion = E2EActions.NewMessageAfter(host, free, GeneralId);
         Assert.True(suggestion.MentionEveryone);
@@ -135,7 +135,7 @@ public sealed class MeetingAreaTests
         inputs.Add(new(cancelDaily, ResponseKind.Reply));
         Assert.Contains(MonzeMessages.MeetingScheduleCancelled, Answer(host, cancelDaily));
         var cancelMissing = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*meeting cancel 999999");
-        inputs.Add(new(cancelMissing, ResponseKind.Reply));
+        inputs.Add(new(cancelMissing, ResponseKind.Ephemeral));
         Assert.Contains(MonzeMessages.MeetingScheduleNotFound, Answer(host, cancelMissing));
 
         await E2EOracles.AssertAsync(host, mark, new ScenarioExpectation { Inputs = inputs });

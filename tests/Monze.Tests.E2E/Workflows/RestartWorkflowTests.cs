@@ -24,9 +24,9 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
     {
         await using var first = await E2EActions.StartAsync("wf_restart");
         var before = await E2EOracles.MarkAsync(first);
-        var refused = await E2EActions.CommandAsync(first, GeneralId, MemberId, "*welcome on");
+        var answered = await E2EActions.CommandAsync(first, GeneralId, MemberId, "*avatar");
         var on = await E2EActions.CommandAsync(first, GeneralId, OwnerId, "*welcome on");
-        await E2EOracles.AssertAsync(first, before, ScenarioExpectation.Of((refused, ResponseKind.Reply), (on, ResponseKind.Ephemeral)));
+        await E2EOracles.AssertAsync(first, before, ScenarioExpectation.Of((answered, ResponseKind.Reply), (on, ResponseKind.Ephemeral)));
         var firstSession = Assert.Single(first.OwnSessions);
 
         await first.StopHostAsync();
@@ -39,17 +39,17 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
         Assert.Equal(new[] { ClanId, OtherClanId }, secondSession.JoinedClans);
         await E2EActions.WaitUntilAsync(second, async () => await OutboxWorkflowTests.StatusAsync(second, "restart", 2) == "sent", "the outbox rows written while down");
 
-        var redelivered = await second.Inbound.RedeliverMessageAsync(refused.MessageId);
+        var redelivered = await second.Inbound.RedeliverMessageAsync(answered.MessageId);
         var again = await E2EActions.CommandAsync(second, GeneralId, MemberId, "*welcome on");
         await E2EOracles.AssertAsync(second, mark, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((redelivered, ResponseKind.Duplicate), (again, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((redelivered, ResponseKind.Duplicate), (again, ResponseKind.Ephemeral)).Inputs,
             OtherOutputs = 2
         });
         Assert.Equal(1, OutboxWorkflowTests.Delivered(second, "restart", 1));
         Assert.Equal(1, OutboxWorkflowTests.Delivered(second, "restart", 2));
         Assert.Contains(MonzeMessages.WelcomeAdminOnly, E2EContent.Visible(E2EActions.NewMessageAfter(second, again, GeneralId)));
-        Assert.Equal(1, second.Recorder.Actions.Count(action => action.Kind == SimActionKind.SendMessage && action.ReplyToMessageId == refused.MessageId));
+        Assert.Equal(1, second.Recorder.Actions.Count(action => action.Kind == SimActionKind.SendMessage && action.ReplyToMessageId == answered.MessageId));
         await E2EOracles.AssertInvariantsAsync(second);
     }
 
@@ -64,7 +64,7 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
     public async Task A_host_stopped_mid_command_finishes_it_and_answers_nothing_after_restart()
     {
         await using var first = await E2EActions.StartAsync("wf_inbox_stop");
-        first.Simulator.Faults.Delay(SimOperations.ChannelMessageSend, TimeSpan.FromSeconds(1));
+        first.Simulator.Faults.Delay(SimOperations.EphemeralMessageSend, TimeSpan.FromSeconds(1));
         var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*welcome on");
         await E2EActions.WaitUntilAsync(first, async () => await StatusAsync(first, command) == "processing", "the command to be claimed");
         await first.StopHostAsync();
@@ -85,7 +85,7 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
     public async Task A_command_unacknowledged_when_the_stop_ends_is_uncertain_and_not_run_again()
     {
         await using var first = await E2EActions.StartAsync("wf_inbox_unacked");
-        first.Simulator.Faults.Delay(SimOperations.ChannelMessageSend, TimeSpan.FromSeconds(30));
+        first.Simulator.Faults.Delay(SimOperations.EphemeralMessageSend, TimeSpan.FromSeconds(30));
         var command = await first.Inbound.SayAsync(ClanId, GeneralId, MemberId, "*welcome on");
         await E2EActions.WaitUntilAsync(first, async () => await StatusAsync(first, command) == "processing", "the command to be claimed");
         await first.StopHostAsync();
@@ -121,5 +121,6 @@ public sealed class RestartWorkflowTests(ITestOutputHelper output)
         => host.ScalarAsync<string>("SELECT status FROM command_inbox WHERE message_id = @message;", ("message", command.MessageId));
 
     private static int Answers(MonzeE2EHost host, SimPush command)
-        => host.World.MessagesIn(GeneralId).Count(message => message.SenderId == host.World.Bot.Id && message.ReplyToMessageId == command.MessageId);
+        => host.World.MessagesIn(GeneralId).Count(message => message.SenderId == host.World.Bot.Id
+            && (message.ReplyToMessageId == command.MessageId || message.EphemeralReceiverId == MemberId));
 }

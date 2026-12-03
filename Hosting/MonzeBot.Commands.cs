@@ -88,7 +88,7 @@ public sealed partial class MonzeBot
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
                 MonzeTone.Warn);
-            await ReplyCommandAsync(context, rateLimitResponse);
+            await ReplyCommandAsync(context, rateLimitResponse, onlyRequester: true);
 
             return;
         }
@@ -152,7 +152,7 @@ public sealed partial class MonzeBot
                         context.CancellationToken);
                 }
 
-                await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
+                await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions), IsNotice(outcome));
             }
         }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
@@ -190,7 +190,7 @@ public sealed partial class MonzeBot
             }
             else
             {
-                await ReplyCommandAsync(context, failureResponse);
+                await ReplyCommandAsync(context, failureResponse, onlyRequester: true);
             }
         }
     }

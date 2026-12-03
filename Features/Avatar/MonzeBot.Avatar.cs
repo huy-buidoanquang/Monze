@@ -34,7 +34,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleRateLimited,
                 MonzeMessages.RateLimited(retryAfter),
-                MonzeTone.Warn));
+                MonzeTone.Warn), onlyRequester: true);
             return;
         }
 
@@ -58,7 +58,7 @@ public sealed partial class MonzeBot
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                     MonzeMessages.TitleMonze,
                     MonzeMessages.AvatarNotFound,
-                    MonzeTone.Warn));
+                    MonzeTone.Warn), onlyRequester: true);
                 return;
             }
 
@@ -67,7 +67,7 @@ public sealed partial class MonzeBot
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                     MonzeMessages.TitleMonze,
                     MonzeMessages.AvatarUnavailable,
-                    MonzeTone.Warn));
+                    MonzeTone.Warn), onlyRequester: true);
                 return;
             }
 
@@ -81,7 +81,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMonze,
                 ex.Message,
-                MonzeTone.Warn));
+                MonzeTone.Warn), onlyRequester: true);
         }
         catch (Exception ex)
         {
@@ -89,7 +89,7 @@ public sealed partial class MonzeBot
             await ReplyCommandAsync(context, MonzeMessageBuilder.Card(
                 MonzeMessages.TitleMonze,
                 MonzeMessages.TemporaryFailure,
-                MonzeTone.Error));
+                MonzeTone.Error), onlyRequester: true);
         }
     }
 

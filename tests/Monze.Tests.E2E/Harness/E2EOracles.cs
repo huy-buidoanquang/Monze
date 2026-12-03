@@ -32,13 +32,15 @@ namespace Monze.Tests.E2E.Harness;
 /// <item>Private interactive output is ephemeral. The rule in the code:
 /// ReplyCommandAsync sends a command answer as an ephemeral to the author
 /// exactly when <c>HasInteractiveComponents</c> finds a button, select,
-/// input, date picker or radio (Hosting/MonzeBot.InteractionResponses.cs);
+/// input, date picker or radio, or when the answer is a warning or error
+/// notice (Hosting/MonzeBot.InteractionResponses.cs);
 /// every route is registered through <c>RegisterPrivateButton</c>
 /// (Hosting/MonzeBot.Routing.cs) and answered with UpdateEphemeral or
 /// DeleteEphemeral to the clicking user; public sends (meeting suggestion,
 /// welcome, outbox deliveries, failure cards) carry no interactive
 /// component. So: a public message or edit has no interactive component,
-/// every ephemeral has exactly one receiver, a new ephemeral is interactive,
+/// every ephemeral has exactly one receiver, a new ephemeral is interactive
+/// or a notice,
 /// and every button id is a registered private route.</item>
 /// <item>No raw id (a run of 15 or more digits) in user-visible text:
 /// message text, embed title, description, field names and values, footer,
@@ -506,9 +508,9 @@ internal static partial class E2EOracles
             failures.Add($"Oracle 3: ephemeral #{output.Sequence} has {output.ReceiverIds.Count} receivers.");
         }
 
-        if (output.Kind == SimActionKind.SendEphemeral && interactive.Count == 0)
+        if (output.Kind == SimActionKind.SendEphemeral && interactive.Count == 0 && !E2EContent.IsNotice(content))
         {
-            failures.Add($"Oracle 3: #{output.Sequence} is a new ephemeral without interactive components (ReplyCommandAsync answers those publicly).");
+            failures.Add($"Oracle 3: #{output.Sequence} is a new ephemeral that is neither interactive nor a warning or error notice (ReplyCommandAsync answers those publicly).");
         }
     }
 

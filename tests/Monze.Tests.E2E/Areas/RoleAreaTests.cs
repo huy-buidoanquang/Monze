@@ -68,7 +68,7 @@ public sealed class RoleAreaTests
         var memberRule = await E2EActions.CommandAsync(host, GeneralId, MemberId, "*role tenure Veteran");
         await E2EOracles.AssertAsync(host, refused, new ScenarioExpectation
         {
-            Inputs = ScenarioExpectation.Of((memberOn, ResponseKind.Reply), (memberRule, ResponseKind.Reply)).Inputs,
+            Inputs = ScenarioExpectation.Of((memberOn, ResponseKind.Ephemeral), (memberRule, ResponseKind.Ephemeral)).Inputs,
             Unauthorized = true
         });
         Assert.Contains(MonzeMessages.AdminOnly, Answer(host, memberOn));
