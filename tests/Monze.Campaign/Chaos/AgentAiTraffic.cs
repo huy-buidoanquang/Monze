@@ -32,8 +32,8 @@ public sealed class AgentAiTraffic
 {
     public const string AiInput = "xin chào cả nhóm, hôm nay họp lúc ba giờ chiều";
     private const string LoadingMarker = "Đang xử lý yêu cầu";
-    private const string SummaryTitle = "TÓM TẮT HỘI THOẠI #";
-    private const string ActionsTitle = "CÁC ĐẦU MỤC CÔNG VIỆC #";
+    private const string SummaryTitle = "Tóm tắt cuộc họp #";
+    private const string ActionsTitle = "Việc cần làm sau cuộc họp #";
     private readonly SimHttpHost _http;
     private readonly ChaosContext _context;
     private readonly IReadOnlyList<AgentClan> _clans;

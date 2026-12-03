@@ -70,7 +70,7 @@ public sealed class MeetingAgentWorkflowTests
         await http.PublishAgentEventAsync("room_summary_done", room2, VoiceId, ClanId);
         var second = await SummaryPairAsync(host, room2, cycle2.Sequence, invitation.MessageId);
         Assert.Equal($"Tóm tắt cuộc họp #{child[0]} · 🔊 {VoiceLabel}", E2EContent.Parse(second.Summary).Embeds![0].Title);
-        Assert.Contains("Chưa có đầu mục công việc.", E2EContent.Visible(second.Actions));
+        Assert.Contains("Chưa có việc cần làm.", E2EContent.Visible(second.Actions));
         var fetches = http.Requests.Where(static request => request.Route == SimHttpRoute.TranscriptSummary && request.Path.EndsWith(room2, StringComparison.Ordinal)).ToList();
         // The maintenance worker may poll the transcript as soon as the room ended (404 before the
         // summary exists, or a second 200 racing the Agent path); the three 503s come before the success.
@@ -260,7 +260,7 @@ public sealed class MeetingAgentWorkflowTests
         Assert.Equal(2, sends.Count);
         Assert.Equal(replyTo, sends[0].ReplyToMessageId);
         Assert.StartsWith("Tóm tắt cuộc họp #", E2EContent.Parse(sends[0]).Embeds![0].Title, StringComparison.Ordinal);
-        Assert.StartsWith("CÁC ĐẦU MỤC CÔNG VIỆC #", E2EContent.Parse(sends[1]).Embeds![0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("Việc cần làm sau cuộc họp #", E2EContent.Parse(sends[1]).Embeds![0].Title, StringComparison.Ordinal);
         var external = await host.RowsAsync(
             "SELECT d.external_message_id FROM outbox_delivery d JOIN meeting_session s ON s.id = d.meeting_session_id WHERE s.room_id = @room ORDER BY d.id;",
             ("room", roomId));
