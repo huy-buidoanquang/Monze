@@ -215,7 +215,7 @@ public static partial class MonzeMessageBuilder
     private static IReadOnlyList<MessageComponent> QuickHelpActions()
         => new ButtonBuilder()
             .AddButton(MonzeButtonId.HelpHome, "Mở hướng dẫn", style: (int)MessageButtonStyle.Primary)
-            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Danger)
+            .AddButton(MonzeButtonId.HelpClose, "Đóng", style: (int)MessageButtonStyle.Secondary)
             .BuildComponents();
 
     private static bool IsHttpsUrl(string? url)
@@ -233,6 +233,11 @@ public static partial class MonzeMessageBuilder
         if (title.StartsWith("AI", StringComparison.OrdinalIgnoreCase))
         {
             return "Monze · AI";
+        }
+
+        if (title.StartsWith(MonzeMessages.TitleHelp, StringComparison.Ordinal))
+        {
+            return $"Monze · {MonzeMessages.TitleHelp}";
         }
 
         if (title.Equals(MonzeMessages.TitleMonze, StringComparison.OrdinalIgnoreCase))
