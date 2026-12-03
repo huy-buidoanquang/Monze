@@ -97,7 +97,7 @@ public sealed class MeetingAreaTests
         Assert.Contains(MonzeMessages.MeetingScheduleEmpty, E2EContent.Visible(list));
         var form = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, MeetingButtonId.Schedule);
         inputs.Add(new(form, ResponseKind.Update));
-        Assert.Contains("Lên lịch meeting", E2EContent.Visible(E2EActions.LastUpdateAfter(host, form, listCard)));
+        Assert.Contains("Lên lịch họp", E2EContent.Visible(E2EActions.LastUpdateAfter(host, form, listCard)));
         var invalid = await E2EActions.ClickAsync(host, GeneralId, listCard, OwnerId, SubmitId(host, form, listCard),
             Form("Standup", tomorrow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "25:99", "once"));
         inputs.Add(new(invalid, ResponseKind.Update));
