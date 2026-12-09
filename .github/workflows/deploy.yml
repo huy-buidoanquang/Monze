@@ -141,14 +141,18 @@ jobs:
           scp $ssh_opts monze-update.tar.gz monze-prod-config.json "$DEPLOY_USER@$DEPLOY_HOST:~/"
           ssh $ssh_opts "$DEPLOY_USER@$DEPLOY_HOST" '
             set -e
+            if [ ! -d /opt/monze ] || [ ! -w /opt/monze ]; then
+              echo "ERROR: /opt/monze must exist and be writable by $(whoami) (run: sudo install -d -o $(whoami) -g $(id -gn) /opt/monze /opt/monze/data /opt/monze/logs)" >&2
+              exit 1
+            fi
             systemctl --user stop monze || true
-            rm -rf ~/monze-update && mkdir -p ~/monze-update ~/monze
+            rm -rf ~/monze-update && mkdir -p ~/monze-update
             tar -xzf ~/monze-update.tar.gz -C ~/monze-update
-            cp -rf ~/monze-update/* ~/monze/
-            install -m 600 ~/monze-prod-config.json ~/monze/appsettings.Production.local.json
-            chmod +x ~/monze/Monze
+            cp -rf ~/monze-update/* /opt/monze/
+            install -m 600 ~/monze-prod-config.json /opt/monze/appsettings.Production.local.json
+            chmod +x /opt/monze/Monze
             rm -rf ~/monze-update ~/monze-update.tar.gz ~/monze-prod-config.json
-            (cd ~/monze && DOTNET_ENVIRONMENT=Production ./Monze migrate)
+            (cd /opt/monze && DOTNET_ENVIRONMENT=Production ./Monze migrate)
             systemctl --user start monze
             sleep 3
             systemctl --user is-active monze
