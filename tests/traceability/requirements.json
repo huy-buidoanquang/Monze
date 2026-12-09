@@ -175,8 +175,8 @@
       "area": "connection",
       "title": "Kết nối Mezon: login có retry, reconnect, discovery và join clan",
       "legacyTestIds": ["PORT-CLAN"],
-      "covers": ["sdk:client.LoginAsync", "sdk:client.Log", "sdk:client.Connected", "sdk:client.Disconnected", "sdk:client.Reconnecting", "sdk:client.ConnectionState", "sdk:client.ListClanDescsAsync", "sdk:client.JoinClanAsync", "sdk:client.GetClanAsync", "sdk:client.Clans", "sdk:client.BotId", "sdk:client.Username", "port:IClanRegistryRepository.*", "table:clan_registry", "table:bot_flags", "log@Hosting/MonzeBot.Connection.cs", "metric:monze.socket.*", "cfg:Monze:Connection:*", "cfg:Mezon:BotId", "cfg:Mezon:Token"],
-      "tests": ["PostgresClanRegistryRepositoryTests.*"]
+      "covers": ["sdk:client.LoginAsync", "sdk:client.Log", "sdk:client.Connected", "sdk:client.Disconnected", "sdk:client.Reconnecting", "sdk:client.ReconnectStopped", "sdk:client.ConnectionState", "sdk:client.ListClanDescsAsync", "sdk:client.JoinClanAsync", "sdk:client.GetClanAsync", "sdk:client.Clans", "sdk:client.BotId", "sdk:client.Username", "port:IClanRegistryRepository.*", "table:clan_registry", "table:bot_flags", "log@Hosting/MonzeBot.Connection.cs", "metric:monze.socket.*", "cfg:Monze:Connection:*", "cfg:Mezon:BotId", "cfg:Mezon:Token"],
+      "tests": ["PostgresClanRegistryRepositoryTests.*", "ReconnectStoppedGuardTests.*"]
     },
     {
       "id": "REQ-CACHE-001",

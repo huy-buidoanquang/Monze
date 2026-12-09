@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Mezon.Net.Models;
 using Mezon.Net.Sdk;
@@ -294,6 +295,24 @@ public sealed partial class MonzeBot
     {
         MonzeMetrics.SocketReconnects.Add(1);
         _logger.LogInformation(exception, "Mezon socket reconnecting; stored clan registry will be rejoined after connect.");
+        return Task.CompletedTask;
+    }
+
+    internal static Task HandleReconnectStoppedAsync(
+        Exception exception,
+        CancellationToken stoppingToken,
+        IHostApplicationLifetime? lifetime,
+        ILogger logger,
+        Action<int>? setExitCode = null)
+    {
+        if (stoppingToken.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+
+        logger.LogCritical(exception, "Mezon socket reconnection stopped permanently; shutting down for restart.");
+        (setExitCode ?? (static code => Environment.ExitCode = code))(1);
+        lifetime?.StopApplication();
         return Task.CompletedTask;
     }
 

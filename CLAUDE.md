@@ -167,7 +167,7 @@ The solution `Monze.slnx` targets net10.0 throughout.
 ## SDK and Workspace Boundaries
 
 - **Package set:**
-  - Keep the published packages in sync at version `2.1.0`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis` and `Mezon.Net.Sdk.Caching.Sqlite` (with `SQLitePCLRaw.lib.e_sqlite3 3.53.3` pinned).
+  - Keep the published packages in sync at version `2.2.1`: `Mezon.Net.Sdk`, `Mezon.Net.Sdk.Caching.Redis` and `Mezon.Net.Sdk.Caching.Sqlite` (with `SQLitePCLRaw.lib.e_sqlite3 3.53.3` pinned).
   - Commit `packages.lock.json` and keep it consistent.
   - `Mezon:MessageCacheCapacity` defaults to `16` (separate from `CacheCapacity`, fixing `CAND-31`).
   - Do not call bot-blocked Mezon APIs (`ListChannelMessagesAsync`, `ListClanUsersAsync`; F-122).
