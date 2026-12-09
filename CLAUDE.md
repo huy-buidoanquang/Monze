@@ -50,6 +50,12 @@ git diff --check
 - Run `dotnet run --project Monze.csproj -- migrate` (launch profile "Monze (migration)") before every runtime deployment.
 - Startup (`StartupSchemaValidator`) only validates the schema and never applies migrations itself.
 
+### CI/CD
+- A dedicated self-hosted GitHub Actions runner (`monze-win-runner`, label `monze`) runs as a Windows service under `C:\ProgramData\actions-runner-monze` (`NT AUTHORITY\NETWORK SERVICE`), mirroring `Mezube`'s setup on the same workstation.
+- `.github/workflows/build-test.yml`: runs on every push/PR to `master` — locked `dotnet restore Monze.slnx`, Release build, `Monze.Tests`, and `Monze.Tests.Property`.
+- `.github/workflows/deploy.yml`: `workflow_dispatch` only. Runs tests, publishes self-contained `linux-x64` (`-p:RestoreLockedMode=false` because the committed lockfile is RID-less `net10.0`), strips tracked dev `appsettings.json` and any local/secrets JSON files before tarring, then deploys over SSH to `nccsoft@172.16.110.54` using `C:\ProgramData\actions-runner-monze\.ssh\id_ed25519_monze-deploy` (read-only ACL for `NETWORK SERVICE`) and pinned `DEPLOY_HOST_KEY`.
+- On `172.16.110.54`, Monze runs as a `systemd --user` unit (`~/.config/systemd/user/monze.service`, template in `deploy/systemd/monze.service`; `loginctl enable-linger nccsoft` is enabled). The deploy script stops `monze`, updates `~/monze/`, runs `(cd ~/monze && DOTNET_ENVIRONMENT=Production ./Monze migrate)`, starts `monze`, and verifies `systemctl --user is-active monze`. Production settings/secrets live on the server in `~/monze/appsettings.Production.local.json` and/or `~/monze/appsettings.secrets.json` and are never overwritten by deploys.
+
 ### Benchmarks
 - Hot path: `dotnet run -c Release --project Monze.Benchmarks -- --filter "*HotPath*"`.
 - Soak: `dotnet run -c Release --project Monze.Benchmarks -- --soak --duration-seconds <N> --report <path>`.

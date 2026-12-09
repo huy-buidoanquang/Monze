@@ -1,0 +1,19 @@
+[Unit]
+Description=Monze Mezon Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/monze
+ExecStart=%h/monze/Monze
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DOTNET_GCHeapHardLimit=0x20000000
+Environment=TZ=Asia/Ho_Chi_Minh
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,68 @@
+name: Deploy to prod (172.16.110.54)
+
+on:
+  workflow_dispatch: {}
+
+env:
+  DEPLOY_HOST: 172.16.110.54
+  DEPLOY_USER: nccsoft
+  # Lives on this runner machine only, never in a GitHub secret - see
+  # Monze/CLAUDE.md "CI/CD" for how it was provisioned and why.
+  DEPLOY_KEY: C:/ProgramData/actions-runner-monze/.ssh/id_ed25519_monze-deploy
+  DEPLOY_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGl2iDmyME9QbzlUimTohw4mY0Lcgfk4rOmDHiKeICVG
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, monze]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore
+        run: dotnet restore Monze.slnx
+
+      - name: Build
+        run: dotnet build Monze.slnx -c Release --no-restore
+
+      - name: Test (Unit)
+        run: dotnet test Monze.Tests/Monze.Tests.csproj -c Release --no-build
+
+      - name: Publish self-contained linux-x64
+        shell: powershell
+        run: |
+          Remove-Item -Recurse -Force publish\linux-x64 -ErrorAction SilentlyContinue
+          dotnet publish Monze.csproj -c Release -r linux-x64 -o publish\linux-x64 --self-contained true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false -p:RestoreLockedMode=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Never ship tracked dev appsettings.json or workstation local secrets to the prod target.
+          Remove-Item publish\linux-x64\appsettings.json -ErrorAction SilentlyContinue
+          Remove-Item publish\linux-x64\appsettings.*.local.json -ErrorAction SilentlyContinue
+          Remove-Item publish\linux-x64\appsettings.secrets.json -ErrorAction SilentlyContinue
+
+      - name: Package
+        # Plain "bash" resolves to the WSL launcher stub in System32 on this
+        # runner (no distro installed), not Git Bash - pin the real one.
+        # The runner's shell-command parser chokes on the space in
+        # "Program Files", so use the 8.3 short path instead.
+        shell: C:\PROGRA~1\Git\bin\bash.exe -e -o pipefail {0}
+        run: tar -czf monze-update.tar.gz -C publish/linux-x64 .
+
+      - name: Deploy over SSH
+        shell: C:\PROGRA~1\Git\bin\bash.exe -e -o pipefail {0}
+        run: |
+          set -euo pipefail
+          echo "$DEPLOY_HOST $DEPLOY_HOST_KEY" > known_hosts
+          ssh_opts="-i $DEPLOY_KEY -o UserKnownHostsFile=$PWD/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          scp $ssh_opts monze-update.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:~/"
+          ssh $ssh_opts "$DEPLOY_USER@$DEPLOY_HOST" '
+            set -e
+            systemctl --user stop monze || true
+            rm -rf ~/monze-update && mkdir -p ~/monze-update ~/monze
+            tar -xzf ~/monze-update.tar.gz -C ~/monze-update
+            cp -rf ~/monze-update/* ~/monze/
+            chmod +x ~/monze/Monze
+            rm -rf ~/monze-update ~/monze-update.tar.gz
+            (cd ~/monze && DOTNET_ENVIRONMENT=Production ./Monze migrate)
+            systemctl --user start monze
+            sleep 3
+            systemctl --user is-active monze
+          '
+          rm -f monze-update.tar.gz known_hosts
