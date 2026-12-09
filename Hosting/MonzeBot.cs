@@ -46,6 +46,7 @@ public sealed partial class MonzeBot : BackgroundService
     private readonly TimeProvider _time;
     private readonly MonzeWorkerTimings _timings;
     private readonly MonzeClientCustomization? _clientCustomization;
+    private readonly IHostApplicationLifetime? _lifetime;
     private readonly int _maxCommandsInFlight;
     private readonly IEventIngressQueue<ChannelMessageEventData> _messageIngress;
     private readonly Channel<MessageGapIngressItem> _messageGapIngress;
@@ -104,7 +105,8 @@ public sealed partial class MonzeBot : BackgroundService
         TimeProvider time,
         MonzeWorkerTimings timings,
         ILogger<MonzeBot> logger,
-        MonzeClientCustomization? clientCustomization = null)
+        MonzeClientCustomization? clientCustomization = null,
+        IHostApplicationLifetime? lifetime = null)
     {
         _configuration = configuration;
         _app = app;
@@ -133,6 +135,7 @@ public sealed partial class MonzeBot : BackgroundService
         _timings = timings;
         _logger = logger;
         _clientCustomization = clientCustomization;
+        _lifetime = lifetime;
         _maxCommandsInFlight = Math.Clamp(configuration.GetValue("Monze:Commands:MaxInFlight", 64), 1, 4096);
         var weakSelf = new WeakReference<MonzeBot>(this);
         MonzeMetrics.RegisterRuntimeState(

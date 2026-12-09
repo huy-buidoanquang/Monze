@@ -35,5 +35,6 @@ public sealed partial class MonzeBot
         client.Connected += () => OnClientConnectedAsync(client);
         client.Disconnected += OnClientDisconnectedAsync;
         client.Reconnecting += OnClientReconnectingAsync;
+        client.ReconnectStopped += ex => HandleReconnectStoppedAsync(ex, _runtimeToken, _lifetime, _logger);
     }
 }
