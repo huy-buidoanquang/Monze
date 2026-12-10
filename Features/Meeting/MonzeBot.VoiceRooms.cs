@@ -223,7 +223,7 @@ public sealed partial class MonzeBot
             voice.Participant));
     }
 
-    private Task OnChannelCreatedAsync(ChannelCreatedEventEventData evt)
+    private async Task OnChannelCreatedAsync(SdkMezonClient client, ChannelCreatedEventEventData evt)
     {
         var channel = (ChannelCreatedEventResponse)evt;
         if (channel.ChannelType == (int)ChannelType.MezonVoice)
@@ -232,10 +232,13 @@ public sealed partial class MonzeBot
             TrackVoiceChannel(channel.ClanId, channel.ChannelId);
         }
 
-        return Task.CompletedTask;
+        if (NeedsExplicitChannelJoin(channel.ClanId, channel.ChannelId, channel.ChannelType, channel.ChannelPrivate))
+        {
+            await TryJoinChannelAsync(client, channel.ClanId, channel.ChannelId, _runtimeToken);
+        }
     }
 
-    private Task OnChannelUpdatedAsync(ChannelUpdatedEventEventData evt)
+    private async Task OnChannelUpdatedAsync(SdkMezonClient client, ChannelUpdatedEventEventData evt)
     {
         var channel = (ChannelUpdatedEventResponse)evt;
         var key = new VoiceKey(channel.ClanId, channel.ChannelId);
@@ -250,7 +253,13 @@ public sealed partial class MonzeBot
             TrackVoiceChannel(key.ClanId, key.ChannelId);
         }
 
-        return Task.CompletedTask;
+        var sdkJoinedThreadUpdate = channel.ChannelType == (int)ChannelType.Thread && channel.Status == 1;
+        if (channel.Status != 3
+            && !sdkJoinedThreadUpdate
+            && NeedsExplicitChannelJoin(channel.ClanId, channel.ChannelId, channel.ChannelType, channel.ChannelPrivate ? 1 : 0))
+        {
+            await TryJoinChannelAsync(client, channel.ClanId, channel.ChannelId, _runtimeToken);
+        }
     }
 
     private Task OnChannelDeletedAsync(ChannelDeletedEventEventData evt)

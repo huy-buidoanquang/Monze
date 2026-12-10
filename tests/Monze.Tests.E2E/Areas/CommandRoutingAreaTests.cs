@@ -1,3 +1,6 @@
+using Mezon.Net.Core;
+using Mezon.Net.Internal.Realtime;
+using Microsoft.Extensions.Logging;
 using Monze.Application.Commands;
 using Monze.Simulator;
 using Monze.Testing;
@@ -88,5 +91,94 @@ public sealed class CommandRoutingAreaTests
         var menu = E2EActions.NewMessageAfter(host, help, LateGeneralId);
         Assert.Contains(MonzeButtonId.HelpSetup, E2EContent.Buttons(menu));
         Assert.Contains(MonzeMessages.DelegateMustBeClanMember, E2EContent.Visible(E2EActions.NewMessageAfter(host, setup, LateGeneralId)));
+    }
+
+    [DbFact]
+    [Req("REQ-CMD-001", "REQ-CONN-001")]
+    public async Task Private_channels_and_threads_are_joined_on_startup_reconnect_and_live_channel_events()
+    {
+        const long privateChannelId = 1_840_000_000_000_006_151L;
+        const long threadChannelId = 1_840_000_000_000_006_152L;
+        const long newPrivateChannelId = 1_840_000_000_000_006_153L;
+        const long newThreadChannelId = 1_840_000_000_000_006_154L;
+        const long newPublicChannelId = 1_840_000_000_000_006_155L;
+
+        var world = AreaWorld.Create();
+        world.AddChannel(ClanId, privateChannelId, "secret-room", (int)ChannelType.Channel, isPrivate: true);
+        world.AddChannel(ClanId, threadChannelId, "work-thread", (int)ChannelType.Thread, isPrivate: false, parentId: GeneralId);
+
+        await using var host = await E2EActions.StartAsync("routing_private_channels", world);
+
+        var startupPrivateJoin = Assert.Single(
+            host.Recorder.Actions,
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == privateChannelId);
+        Assert.Equal(0, startupPrivateJoin.ResponseCode);
+        Assert.False(Assert.IsType<ChannelJoin>(startupPrivateJoin.Request).IsPublic);
+
+        var startupThreadJoin = Assert.Single(
+            host.Recorder.Actions,
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == threadChannelId);
+        Assert.Equal(0, startupThreadJoin.ResponseCode);
+
+        Assert.DoesNotContain(
+            host.Recorder.Actions,
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId is GeneralId or LobbyId or VoiceId);
+
+        var mark = await E2EOracles.MarkAsync(host, snapshot: true);
+        var help = await E2EActions.CommandAsync(host, privateChannelId, MemberId, "*monze help");
+        await E2EOracles.AssertAsync(host, mark, ScenarioExpectation.Of((help, ResponseKind.Ephemeral)));
+        host.AssertClean();
+
+        var beforeReconnect = host.Recorder.LastSequence;
+        var rejoinLogCount = host.Logs.Entries.Count(static entry => entry.Message.StartsWith("Mezon clan rejoin completed", StringComparison.Ordinal));
+        Assert.Equal(1, await host.Inbound.CloseSocketAsync());
+        await E2EActions.WaitForLogsAsync(
+            host,
+            static entry => entry.Message.StartsWith("Mezon clan rejoin completed", StringComparison.Ordinal),
+            rejoinLogCount + 1);
+
+        await host.Recorder.WaitForAsync(
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == privateChannelId && action.ResponseCode == 0,
+            E2EOracles.Timeout,
+            beforeReconnect);
+        await host.Recorder.WaitForAsync(
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == threadChannelId && action.ResponseCode == 0,
+            E2EOracles.Timeout,
+            beforeReconnect);
+        Assert.DoesNotContain(
+            host.Recorder.Since(beforeReconnect),
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId is GeneralId or LobbyId or VoiceId);
+
+        var beforeLiveEvents = host.Recorder.LastSequence;
+        await host.Inbound.ChannelCreatedAsync(ClanId, newPrivateChannelId, "live-private", (int)ChannelType.Channel, isPrivate: true);
+        await host.Inbound.ChannelCreatedAsync(ClanId, newThreadChannelId, "live-thread", (int)ChannelType.Thread, isPrivate: false);
+        await host.Inbound.ChannelCreatedAsync(ClanId, newPublicChannelId, "live-public", (int)ChannelType.Channel, isPrivate: false);
+
+        await host.Recorder.WaitForAsync(
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == newPrivateChannelId && action.ResponseCode == 0,
+            E2EOracles.Timeout,
+            beforeLiveEvents);
+        await host.Recorder.WaitForAsync(
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == newThreadChannelId && action.ResponseCode == 0,
+            E2EOracles.Timeout,
+            beforeLiveEvents);
+        await host.Recorder.WaitForQuietAsync(TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(5));
+        Assert.DoesNotContain(
+            host.Recorder.Since(beforeLiveEvents),
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == newPublicChannelId);
+
+        var beforePrivacyUpdate = host.Recorder.LastSequence;
+        await host.Inbound.ChannelUpdatedAsync(ClanId, newPublicChannelId, isPrivate: true);
+        var updatedJoin = await host.Recorder.WaitForAsync(
+            action => action.Kind == SimActionKind.ChannelJoin && action.ChannelId == newPublicChannelId && action.ResponseCode == 0,
+            E2EOracles.Timeout,
+            beforePrivacyUpdate);
+        Assert.False(Assert.IsType<ChannelJoin>(updatedJoin.Request).IsPublic);
+
+        Assert.Empty(host.Recorder.ProtocolViolations);
+        Assert.DoesNotContain(host.Logs.Problems, static entry => entry.Level >= LogLevel.Error);
+        Assert.All(
+            host.Recorder.UnmodelledCalls,
+            static call => Assert.StartsWith("GET /v2/healthy/endpoint", call.Operation, StringComparison.Ordinal));
     }
 }

@@ -61,6 +61,7 @@ public sealed partial class SimWireCatalogTests
         ["ConnectAsync"] = [SimOperations.AgentSse],
         ["ListClanDescsAsync"] = [SimOperations.ListClanDescs],
         ["JoinClanAsync"] = [SimOperations.ClanJoin],
+        ["JoinAsync"] = [SimOperations.ChannelJoin],
         ["GetClanAsync"] = [SimOperations.ListClanDescs],
         ["GetChannelAsync"] = [SimOperations.ListChannelDetail, SimOperations.ListClanDescs],
         ["GetChannelDetailAsync"] = [SimOperations.ListChannelDetail],
