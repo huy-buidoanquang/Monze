@@ -8,8 +8,8 @@ public sealed partial class MonzeBot
     private void SubscribeRealtimeEvents(MezonClient client)
     {
         client.ChannelMessageReceived += EnqueueMessageAsync;
-        client.ChannelCreated += OnChannelCreatedAsync;
-        client.ChannelUpdated += OnChannelUpdatedAsync;
+        client.ChannelCreated += evt => OnChannelCreatedAsync(client, evt);
+        client.ChannelUpdated += evt => OnChannelUpdatedAsync(client, evt);
         client.ChannelDeleted += OnChannelDeletedAsync;
         client.ClanUserAdded += EnqueueWelcomeAsync;
         client.UserClanRemovedData += OnUserClanRemovedAsync;

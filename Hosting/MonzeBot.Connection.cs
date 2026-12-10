@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Mezon.Net.Core;
 using Mezon.Net.Models;
 using Mezon.Net.Sdk;
 using Monze.Application;
@@ -292,6 +293,15 @@ public sealed partial class MonzeBot
                     }
                 });
             var result = new HashSet<long>(joined.Keys);
+            await Parallel.ForEachAsync(
+                result,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = 16,
+                    CancellationToken = cancellationToken
+                },
+                (clanId, channelJoinCancellationToken) => new ValueTask(
+                    JoinPrivateChannelsAsync(client, clanId, channelJoinCancellationToken)));
             _logger.LogInformation(
                 "Mezon clan join batch completed. RequestedClans={RequestedClans}, JoinedClans={JoinedClans}.",
                 clans.Count,
@@ -301,6 +311,95 @@ public sealed partial class MonzeBot
         finally
         {
             _clanJoinGate.Release();
+        }
+    }
+
+    internal static bool NeedsExplicitChannelJoin(long clanId, long channelId, int channelType, int channelPrivate)
+        => clanId > 0
+            && channelId > 0
+            && channelType is not ((int)ChannelType.Dm or (int)ChannelType.Group)
+            && (channelPrivate != 0 || channelType == (int)ChannelType.Thread);
+
+    private async Task JoinPrivateChannelsAsync(
+        MezonClient client,
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        if (!client.Clans.TryGet(clanId, out var clan))
+        {
+            return;
+        }
+
+        try
+        {
+            var list = await clan.LoadChannelsAsync(
+                channelType: (int)ChannelType.Channel,
+                options: new RequestOptions
+                {
+                    SocketSendTimeout = 5_000,
+                    CancelToken = cancellationToken
+                });
+            var joinedCount = 0;
+            for (var i = 0; i < list.Channeldesc.Count; i++)
+            {
+                var desc = list.Channeldesc[i];
+                if (!NeedsExplicitChannelJoin(clanId, desc.ChannelId, desc.Type, desc.ChannelPrivate))
+                {
+                    continue;
+                }
+
+                if (await TryJoinChannelAsync(client, clanId, desc.ChannelId, cancellationToken))
+                {
+                    joinedCount++;
+                }
+            }
+
+            if (joinedCount > 0)
+            {
+                _logger.LogInformation(
+                    "Joined explicit private/thread channel streams for clan {ClanId}. JoinedChannels={JoinedChannels}.",
+                    clanId,
+                    joinedCount);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not load channels to join private streams for clan {ClanId}.", clanId);
+        }
+    }
+
+    private async Task<bool> TryJoinChannelAsync(
+        MezonClient client,
+        long clanId,
+        long channelId,
+        CancellationToken cancellationToken)
+    {
+        if (!client.Channels.TryGet(channelId, out var channel))
+        {
+            return false;
+        }
+
+        try
+        {
+            await channel.JoinAsync();
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Could not join channel stream {ChannelId} in clan {ClanId}.",
+                channelId,
+                clanId);
+            return false;
         }
     }
 
