@@ -61,6 +61,7 @@ public sealed partial class MonzeBot : BackgroundService
     private readonly ConcurrentDictionary<ChannelPolicyKey, long> _overflowedGaps = new();
     private readonly ConcurrentDictionary<long, SemaphoreSlim> _voiceSelectionGates = new();
     private readonly SemaphoreSlim _clanJoinGate = new(1, 1);
+    private readonly ClanRefreshCoordinator _clanRefresh;
     private IReadOnlyList<KnownClan> _knownClans = Array.Empty<KnownClan>();
     private HashSet<long> _knownClanIds = [];
     private CancellationToken _runtimeToken;
@@ -132,6 +133,7 @@ public sealed partial class MonzeBot : BackgroundService
         _commandRateLimiter = commandRateLimiter;
         _readiness = readiness;
         _time = time;
+        _clanRefresh = new ClanRefreshCoordinator(time);
         _timings = timings;
         _logger = logger;
         _clientCustomization = clientCustomization;
@@ -420,6 +422,7 @@ public sealed partial class MonzeBot : BackgroundService
             gate.Dispose();
         }
 
+        _clanRefresh.Dispose();
         _clanJoinGate.Dispose();
         _handlerStop.Dispose();
         base.Dispose();

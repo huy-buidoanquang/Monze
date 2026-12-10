@@ -34,6 +34,11 @@ public sealed partial class MonzeBot
         try
         {
             await HydrateInteractionChannelAsync(client, response.ChannelId).ConfigureAwait(false);
+            if (client.Channels.TryGet(response.ChannelId, out var channel) && channel.ClanId > 0)
+            {
+                await EnsureClanKnownAsync(client, channel.ClanId, cancellationToken).ConfigureAwait(false);
+            }
+
             var result = await router.HandleButtonAsync(client, evt, cancellationToken).ConfigureAwait(false);
             _logger.LogDebug(
                 "Button interaction dispatch completed. Channel={ChannelId}, Message={MessageId}, CustomId={CustomId}, Result={Result}.",
@@ -63,6 +68,11 @@ public sealed partial class MonzeBot
         try
         {
             await HydrateInteractionChannelAsync(client, response.ChannelId).ConfigureAwait(false);
+            if (client.Channels.TryGet(response.ChannelId, out var channel) && channel.ClanId > 0)
+            {
+                await EnsureClanKnownAsync(client, channel.ClanId, cancellationToken).ConfigureAwait(false);
+            }
+
             var result = await router.HandleSelectAsync(client, evt, cancellationToken).ConfigureAwait(false);
             _logger.LogDebug(
                 "Select interaction dispatch completed. Channel={ChannelId}, Message={MessageId}, SelectId={SelectId}, Result={Result}.",

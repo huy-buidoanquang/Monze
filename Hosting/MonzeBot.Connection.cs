@@ -80,7 +80,71 @@ public sealed partial class MonzeBot
             _connectionRetryOptions.MaxDelay.Ticks,
             Math.Max(current.Ticks * 2, _connectionRetryOptions.InitialDelay.Ticks)));
 
-    private async Task RefreshClansAsync(
+    private Task RefreshClansAsync(
+        MezonClient client,
+        CancellationToken cancellationToken,
+        bool joinKnownClans = true)
+        => _clanRefresh.RunSerializedAsync(
+            ct => RefreshClansCoreAsync(client, ct, joinKnownClans),
+            cancellationToken);
+
+    private async Task RefreshJoinedClanAsync(
+        MezonClient client,
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        var discovered = await _clanRefresh.RefreshJoinedClanAsync(
+            clanId,
+            ct => RefreshClansCoreAsync(client, ct, joinKnownClans: false),
+            IsKnownClan,
+            cancellationToken).ConfigureAwait(false);
+        if (!discovered)
+        {
+            _logger.LogWarning(
+                "Clan {ClanId} is still absent from clan discovery after {Attempts} attempts.",
+                clanId,
+                ClanRefreshCoordinator.DefaultBotJoinMaxAttempts);
+        }
+    }
+
+    private async Task EnsureClanKnownAsync(
+        MezonClient client,
+        long clanId,
+        CancellationToken cancellationToken)
+    {
+        if (clanId <= 0 || IsKnownClan(clanId))
+        {
+            return;
+        }
+
+        try
+        {
+            var refreshed = await _clanRefresh.TryRefreshUnknownClanAsync(
+                clanId,
+                IsKnownClan,
+                ct => RefreshClansCoreAsync(client, ct, joinKnownClans: false),
+                cancellationToken).ConfigureAwait(false);
+            if (refreshed && !IsKnownClan(clanId))
+            {
+                _logger.LogWarning(
+                    "On-demand clan discovery refresh completed, but clan {ClanId} is still absent.",
+                    clanId);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "On-demand clan discovery refresh failed for unknown clan {ClanId}.",
+                clanId);
+        }
+    }
+
+    private async Task RefreshClansCoreAsync(
         MezonClient client,
         CancellationToken cancellationToken,
         bool joinKnownClans = true)
