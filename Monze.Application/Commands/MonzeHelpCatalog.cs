@@ -54,9 +54,9 @@ public static class MonzeHelpCatalog
                 Entry(options.DirectCommand(MonzeCommandNames.Welcome, "on|off"), "Bật hoặc tắt lời chào thành viên mới."),
                 Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Message, "<nội dung>"), "Lưu nội dung lời chào; dùng được {user}, {role:Tên}, {channel:tên-kênh}."),
                 Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Message, MonzeCommandActions.Remove), "Xóa nội dung lời chào."),
-                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Setup), "Mở phần chỉnh mẫu lời chào."),
-                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Preview), "Xem trước nội dung và mẫu lời chào đã lưu."),
-                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Setup, MonzeCommandActions.Remove), "Xóa mẫu lời chào."),
+                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Setup), "Mở phần chỉnh tin nhắn chào mừng và thẻ đính kèm tùy chọn."),
+                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Preview), "Xem trước tin nhắn và thẻ đính kèm đã lưu."),
+                Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Setup, MonzeCommandActions.Remove), "Xóa thẻ đính kèm của lời chào."),
                 Entry(options.DirectCommand(MonzeCommandNames.Welcome, MonzeCommandActions.Message, "Chào mừng {user} đến {channel:general}!"), "Ví dụ: nhắc đến thành viên mới và một kênh.")
             ]
             : [new MonzeHelpEntry(string.Empty, MonzeMessages.WelcomeAdminOnly)];

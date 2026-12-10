@@ -180,22 +180,47 @@ public sealed class MonzeAppCommandTests
         Assert.Equal(1, dependencies.WelcomeConfigurationWrites);
     }
 
-    /// <summary>
-    /// A welcome without an embed is sent with a title only; the preview's
-    /// draft used to put the greeting in the description, so saving it
-    /// showed the greeting twice.
-    /// </summary>
     [Fact]
     [Req("REQ-WEL-002")]
-    public async Task Welcome_preview_without_a_saved_embed_drafts_a_title_only_embed()
+    public async Task Welcome_preview_without_a_saved_embed_keeps_embed_null()
     {
         var dependencies = new MonzeAppTestDependencies { IsAdmin = true, WelcomeSettings = new WelcomeSettings(true, "Chào {user}", 3) };
         var app = dependencies.CreateApp();
 
         var preview = await app.GetWelcomePreviewAsync(ClanId, UserId, CancellationToken.None, ChannelId);
 
-        Assert.Equal(new WelcomeEmbedSettings(Title: "Chào mừng"), preview.WelcomeDraft);
+        Assert.Null(preview.WelcomeDraft);
+        Assert.Equal("Chào {user}", preview.WelcomeMessageText);
         Assert.Equal("Chào {user}", preview.Text);
+    }
+
+    [Fact]
+    public async Task Saving_welcome_configuration_normalizes_blank_embed_and_blank_message_to_null()
+    {
+        var dependencies = new MonzeAppTestDependencies { IsAdmin = true };
+        var app = dependencies.CreateApp();
+
+        var plainOnly = await app.SaveWelcomeEmbedAsync(
+            ClanId,
+            UserId,
+            true,
+            new WelcomeEmbedSettings(Title: "   ", Color: "#5865F2"),
+            CancellationToken.None,
+            "  Chào {user}  ");
+        Assert.Equal(MonzeMessages.WelcomeEmbedSaved, plainOnly.Text);
+        Assert.Equal("Chào {user}", dependencies.WelcomeText);
+        Assert.Null(dependencies.WelcomeEmbed);
+
+        var embedOnly = await app.SaveWelcomeEmbedAsync(
+            ClanId,
+            UserId,
+            true,
+            new WelcomeEmbedSettings(Title: "Xin chào"),
+            CancellationToken.None,
+            "   ");
+        Assert.Equal(MonzeMessages.WelcomeEmbedSaved, embedOnly.Text);
+        Assert.Null(dependencies.WelcomeText);
+        Assert.Equal("Xin chào", dependencies.WelcomeEmbed?.Title);
     }
 
     [Fact]

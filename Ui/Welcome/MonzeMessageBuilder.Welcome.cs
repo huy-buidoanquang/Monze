@@ -10,16 +10,15 @@ public static partial class MonzeMessageBuilder
 {
     public static MessageContent WelcomeCard(WelcomeSettings settings)
     {
-        var draft = settings.Embed;
-        if (draft is null)
-        {
-            draft = new WelcomeEmbedSettings(Title: "Chào mừng");
-        }
+        var embed = settings.Embed is { HasVisibleContent: true } configured ? configured : null;
+        var text = string.IsNullOrWhiteSpace(settings.Text)
+            ? (embed is null ? MonzeMessages.DefaultWelcomeText : null)
+            : settings.Text;
 
-        return BuildEmbedMessage(
-            draft,
+        return BuildWelcomeMessage(
+            embed,
             components: null,
-            messageText: settings.Text);
+            messageText: text);
     }
 
     public static MessageContent WelcomeSettings(WelcomeSettings? settings)
@@ -30,8 +29,7 @@ public static partial class MonzeMessageBuilder
         WelcomeSetupSection section)
     {
         var current = settings ?? new WelcomeSettings(false, null, 0);
-        var draft = current.Embed ?? new WelcomeEmbedSettings(
-            Title: "Chào mừng");
+        var draft = current.Embed ?? new WelcomeEmbedSettings();
         var fields = new List<MessageEmbedField>
         {
             new(
@@ -61,10 +59,11 @@ public static partial class MonzeMessageBuilder
         switch (section)
         {
             case WelcomeSetupSection.General:
-                fields.Add(InputField("Tiêu đề", "Dòng chữ đậm ở đầu lời chào.", "Chào mừng bạn mới", MonzeButtonId.WelcomeTitle, draft.Title));
-                fields.Add(InputField("Nội dung", "Dùng được {user}, {role:Tên}, {channel:tên-kênh}.", "Chào {user}! Hãy đọc {channel:quy-dinh} trước nhé.", MonzeButtonId.WelcomeDescription, draft.Description, textarea: true));
-                fields.Add(InputField("Liên kết", "Mở khi bấm vào tiêu đề. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeUrl, draft.Url));
-                fields.Add(InputField("Màu", "Màu viền, dạng mã hex.", "#5865F2", MonzeButtonId.WelcomeColor, draft.Color));
+                fields.Add(InputField("Tin nhắn chào mừng", "Tin nhắn thường phía trên. Hỗ trợ {user}, {role:Tên}, {channel:tên-kênh}. Để trống nếu chỉ dùng thẻ đính kèm.", "Chào {user}! Hãy đọc {channel:quy-dinh} trước nhé.", MonzeButtonId.WelcomeMessage, current.Text, textarea: true));
+                fields.Add(InputField("Tiêu đề thẻ", "Tùy chọn. Dòng chữ đậm của thẻ đính kèm (để trống nếu chỉ gửi tin nhắn thường).", "Chào mừng bạn mới", MonzeButtonId.WelcomeTitle, draft.Title));
+                fields.Add(InputField("Mô tả thẻ", "Tùy chọn. Nội dung trong thẻ đính kèm (không hỗ trợ nhắc tên hoặc gắn thẻ kênh bấm được).", "Rất vui được đồng hành cùng bạn trong clan.", MonzeButtonId.WelcomeDescription, draft.Description, textarea: true));
+                fields.Add(InputField("Liên kết", "Tùy chọn. Mở khi bấm vào tiêu đề thẻ. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeUrl, draft.Url));
+                fields.Add(InputField("Màu viền", "Tùy chọn. Màu viền thẻ, dạng mã hex.", "#5865F2", MonzeButtonId.WelcomeColor, draft.Color));
                 break;
             case WelcomeSetupSection.Images:
                 fields.Add(InputField("Ảnh nhỏ", "Ảnh nhỏ ở góc trên. Chỉ nhận https://", "https://", MonzeButtonId.WelcomeThumbnail, draft.ThumbnailUrl));
@@ -102,15 +101,19 @@ public static partial class MonzeMessageBuilder
     }
 
     public static MessageContent WelcomePreview(
-        WelcomeEmbedSettings draft,
+        WelcomeEmbedSettings? draft,
         MonzeCommandOptions? options = null,
         string? token = null,
         string? messageText = null)
     {
-        var content = BuildEmbedMessage(
-            draft,
-            components: null,
-            messageText: messageText);
+        var content = WelcomeCard(new WelcomeSettings(true, messageText, 0, draft));
+        return WithWelcomePreviewButtons(content, token);
+    }
+
+    public static MessageContent WithWelcomePreviewButtons(
+        MessageContent content,
+        string? token = null)
+    {
         var buttons = new ButtonBuilder()
             .AddButton(MonzeButtonId.WelcomeSettings, "Chỉnh sửa", style: (int)MessageButtonStyle.Secondary)
             .AddButton(
@@ -153,39 +156,45 @@ public static partial class MonzeMessageBuilder
         => section switch
         {
             WelcomeSetupSection.General => 0,
-            WelcomeSetupSection.Images => 4,
-            WelcomeSetupSection.Author => 8,
-            WelcomeSetupSection.Advanced => 12,
+            WelcomeSetupSection.Images => 5,
+            WelcomeSetupSection.Author => 7,
+            WelcomeSetupSection.Advanced => 10,
             _ => 0
         };
 
-    private static MessageContent BuildEmbedMessage(
-        WelcomeEmbedSettings draft,
+    private static MessageContent BuildWelcomeMessage(
+        WelcomeEmbedSettings? draft,
         IReadOnlyList<MessageComponent>? components,
         string? messageText = null)
     {
-        var embedBuilder = new MessageEmbedBuilder()
-            .SetColor(string.IsNullOrWhiteSpace(draft.Color)
-                ? MonzeEmbedColors.For(MonzeTone.Info)
-                : draft.Color)
-            .SetTitle(string.IsNullOrWhiteSpace(draft.Title) ? "Chào mừng" : draft.Title);
-
-        if (!string.IsNullOrWhiteSpace(draft.Url)) embedBuilder.SetUrl(draft.Url);
-        if (!string.IsNullOrWhiteSpace(draft.Description)) embedBuilder.SetDescription(draft.Description);
-        if (!string.IsNullOrWhiteSpace(draft.AuthorName)) embedBuilder.SetAuthor(draft.AuthorName, draft.AuthorIconUrl, draft.AuthorUrl);
-        if (!string.IsNullOrWhiteSpace(draft.ThumbnailUrl)) embedBuilder.SetThumbnail(draft.ThumbnailUrl);
-        if (!string.IsNullOrWhiteSpace(draft.ImageUrl)) embedBuilder.SetImage(draft.ImageUrl);
-        if (!string.IsNullOrWhiteSpace(draft.FooterText)) embedBuilder.SetFooter(draft.FooterText, draft.FooterIconUrl);
-        if (!string.IsNullOrWhiteSpace(draft.FieldValue))
+        var contentBuilder = new MessageContentBuilder();
+        if (draft is { HasVisibleContent: true })
         {
-            embedBuilder.AddField(draft.FieldName ?? string.Empty, draft.FieldValue);
+            var embedBuilder = new MessageEmbedBuilder()
+                .SetColor(string.IsNullOrWhiteSpace(draft.Color)
+                    ? MonzeEmbedColors.For(MonzeTone.Info)
+                    : draft.Color);
+
+            if (!string.IsNullOrWhiteSpace(draft.Title)) embedBuilder.SetTitle(draft.Title);
+            if (!string.IsNullOrWhiteSpace(draft.Url)) embedBuilder.SetUrl(draft.Url);
+            if (!string.IsNullOrWhiteSpace(draft.Description)) embedBuilder.SetDescription(draft.Description);
+            if (!string.IsNullOrWhiteSpace(draft.AuthorName)) embedBuilder.SetAuthor(draft.AuthorName, draft.AuthorIconUrl, draft.AuthorUrl);
+            if (!string.IsNullOrWhiteSpace(draft.ThumbnailUrl)) embedBuilder.SetThumbnail(draft.ThumbnailUrl);
+            if (!string.IsNullOrWhiteSpace(draft.ImageUrl)) embedBuilder.SetImage(draft.ImageUrl);
+            if (!string.IsNullOrWhiteSpace(draft.FooterText)) embedBuilder.SetFooter(draft.FooterText, draft.FooterIconUrl);
+            if (!string.IsNullOrWhiteSpace(draft.FieldValue))
+            {
+                embedBuilder.AddField(draft.FieldName ?? string.Empty, draft.FieldValue);
+            }
+
+            contentBuilder.AddEmbed(embedBuilder.Build());
         }
 
-        var contentBuilder = new MessageContentBuilder().AddEmbed(embedBuilder.Build());
         if (!string.IsNullOrWhiteSpace(messageText))
         {
             contentBuilder.SetText(messageText);
         }
+
         if (components is not null)
         {
             contentBuilder.AddActionRow(components);
@@ -202,6 +211,14 @@ public static partial class MonzeMessageBuilder
         if (!string.IsNullOrWhiteSpace(content.Text))
         {
             builder.SetText(content.Text);
+        }
+
+        if (content.Hashtags is not null)
+        {
+            foreach (var hashtag in content.Hashtags)
+            {
+                builder.AddHashtag(hashtag.ChannelId, hashtag.Start, hashtag.End);
+            }
         }
 
         if (content.Embeds is not null)

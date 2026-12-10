@@ -14,9 +14,12 @@ public static class MonzeWelcomeFormParser
                     : fallback
             : fallback;
 
+    public static string? ReadMessage(string? extraData, WelcomeSettings? current)
+        => ReadOrDefault(extraData, MonzeButtonId.WelcomeMessage, current?.Text);
+
     public static WelcomeEmbedSettings ReadEmbed(string? extraData, WelcomeSettings? current)
     {
-        var fallback = current?.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
+        var fallback = current?.Embed ?? new WelcomeEmbedSettings();
         return new WelcomeEmbedSettings(
             ReadOrDefault(extraData, MonzeButtonId.WelcomeTitle, fallback.Title),
             ReadOrDefault(extraData, MonzeButtonId.WelcomeDescription, fallback.Description),

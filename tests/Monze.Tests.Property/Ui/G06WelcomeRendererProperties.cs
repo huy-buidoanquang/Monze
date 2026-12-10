@@ -71,14 +71,18 @@ public sealed partial class G06WelcomeRendererProperties
                 };
                 var settings = new WelcomeSettings(true, template, 1, withEmbed ? new WelcomeEmbedSettings(Title: "Xin chào", Description: template) : null);
                 var rendered = Monze.WelcomeMessageRenderer.Render(settings, NewUserId, "Newbie", Users, Roles, Channels);
-                var effectiveTemplate = string.IsNullOrWhiteSpace(template) ? Monze.Application.Commands.MonzeMessages.DefaultWelcomeText : template;
+                var effectiveTemplate = string.IsNullOrWhiteSpace(template)
+                    ? (withEmbed ? string.Empty : Monze.Application.Commands.MonzeMessages.DefaultWelcomeText)
+                    : template;
                 var expected = Reference(effectiveTemplate);
                 var actualText = rendered.Content.Text ?? string.Empty;
                 var mentions = rendered.Mentions.Select(static mention => (mention.UserId, mention.RoleId, mention.S, mention.E)).ToList();
                 var hashtags = (rendered.Content.Hashtags ?? []).Select(static tag => (tag.ChannelId, tag.Start, tag.End)).ToList();
+                var embedCount = rendered.Content.Embeds?.Count ?? 0;
                 var same = actualText == expected.Text
                     && mentions.SequenceEqual(expected.Mentions)
-                    && hashtags.SequenceEqual(expected.Hashtags);
+                    && hashtags.SequenceEqual(expected.Hashtags)
+                    && embedCount == (withEmbed ? 1 : 0);
                 var leaked = RawId().IsMatch(actualText);
                 var note = $"expected '{expected.Text}' got '{actualText}'";
                 var input = $"'{template}'";

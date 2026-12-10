@@ -80,25 +80,30 @@ internal static class WelcomeMessageRenderer
         IReadOnlyDictionary<string, (long Id, string Label)> roles,
         IReadOnlyDictionary<string, (long Id, string Label)> channels)
     {
-        var template = string.IsNullOrWhiteSpace(settings.Text)
-            ? MonzeMessages.DefaultWelcomeText
-            : settings.Text!;
-        var text = RenderText(
-            template,
-            newUserId,
-            newUserLabel,
-            users,
-            roles,
-            channels,
-            out var hashtags,
-            out var mentions);
+        var hasText = !string.IsNullOrWhiteSpace(settings.Text);
+        var embed = settings.Embed is { HasVisibleContent: true } configured ? configured : null;
+        var hashtags = new List<HashtagOnMessage>();
+        var mentions = new List<MessageMentionParams>();
+        string? text = null;
 
-        var embed = settings.Embed;
-        if (embed is null)
+        if (hasText)
         {
-            embed = new WelcomeEmbedSettings(Title: "Chào mừng");
+            text = RenderText(
+                settings.Text!,
+                newUserId,
+                newUserLabel,
+                users,
+                roles,
+                channels,
+                out hashtags,
+                out mentions);
         }
-        else if (embed.Description is not null)
+        else if (embed is null)
+        {
+            text = MonzeMessages.DefaultWelcomeText;
+        }
+
+        if (embed?.Description is not null)
         {
             embed = embed with
             {
@@ -114,13 +119,20 @@ internal static class WelcomeMessageRenderer
             };
         }
 
-        var embedOnly = MonzeMessageBuilder.WelcomeCard(
-            settings with { Text = null, Embed = embed });
-        var builder = new MessageContentBuilder()
-            .SetText(text);
-        if (embedOnly.Embeds is { Count: > 0 } embeds)
+        var builder = new MessageContentBuilder();
+        if (text is not null)
         {
-            builder.AddEmbed(embeds[0]);
+            builder.SetText(text);
+        }
+
+        if (embed is not null)
+        {
+            var embedOnly = MonzeMessageBuilder.WelcomeCard(
+                settings with { Text = null, Embed = embed });
+            if (embedOnly.Embeds is { Count: > 0 } embeds)
+            {
+                builder.AddEmbed(embeds[0]);
+            }
         }
 
         for (var i = 0; i < hashtags.Count; i++)

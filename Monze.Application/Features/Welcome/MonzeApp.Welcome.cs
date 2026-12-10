@@ -106,29 +106,30 @@ public sealed partial class MonzeApp
         long clanId,
         long channelId,
         bool enabled,
-        WelcomeEmbedSettings draft,
+        WelcomeEmbedSettings? draft,
         CancellationToken cancellationToken,
         string? messageText = null,
         long? expectedVersion = null)
     {
-        var normalized = NormalizeWelcomeEmbed(draft);
+        var normalizedEmbed = NormalizeWelcomeEmbed(draft);
+        var normalizedText = Limit(messageText, 4_000);
         var ticket = _welcomeDrafts.Create(
             clanId,
             channelId,
             enabled,
-            normalized,
+            normalizedEmbed,
             _time.GetUtcNow(),
-            messageText,
+            normalizedText,
             expectedVersion);
 
         return Task.FromResult(new CommandOutcome
         {
             Title = MonzeMessages.WelcomePreview,
-            Text = MonzeMessages.WelcomeDraftReady(),
+            Text = normalizedText ?? (normalizedEmbed is null ? MonzeMessages.DefaultWelcomeText : string.Empty),
             ShowWelcomePreview = true,
-            WelcomeDraft = normalized,
+            WelcomeDraft = normalizedEmbed,
             WelcomeDraftToken = ticket.Token,
-            WelcomeMessageText = messageText
+            WelcomeMessageText = normalizedText
         });
     }
 
@@ -145,17 +146,18 @@ public sealed partial class MonzeApp
 
         var settings = await _welcome.GetWelcomeAsync(clanId, cancellationToken)
             ?? new WelcomeSettings(false, null, 0);
-        var draft = settings.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
+        var draft = NormalizeWelcomeEmbed(settings.Embed);
+        var text = Limit(settings.Text, 4_000);
         var ticket = _welcomeDrafts.Create(clanId, channelId, settings.Enabled,
-            draft, _time.GetUtcNow(), settings.Text, settings.Version);
+            draft, _time.GetUtcNow(), text, settings.Version);
         return new CommandOutcome
         {
             Title = MonzeMessages.WelcomePreview,
-            Text = settings.Text ?? MonzeMessages.DefaultWelcomeText,
+            Text = text ?? (draft is null ? MonzeMessages.DefaultWelcomeText : string.Empty),
             ShowWelcomePreview = true,
             WelcomeDraft = draft,
             WelcomeDraftToken = ticket.Token,
-            WelcomeMessageText = settings.Text
+            WelcomeMessageText = text
         };
     }
 
@@ -211,7 +213,7 @@ public sealed partial class MonzeApp
         long clanId,
         long userId,
         bool enabled,
-        WelcomeEmbedSettings draft,
+        WelcomeEmbedSettings? draft,
         CancellationToken cancellationToken,
         string? welcomeText = null,
         long? expectedVersion = null)
@@ -221,13 +223,14 @@ public sealed partial class MonzeApp
             return Say(MonzeMessages.WelcomeAdminOnly, title: MonzeMessages.TitleWelcome, tone: MonzeTone.Error);
         }
 
-        var normalized = NormalizeWelcomeEmbed(draft);
+        var normalizedEmbed = NormalizeWelcomeEmbed(draft);
+        var normalizedText = Limit(welcomeText, 4_000);
         var version = await _welcome.SetWelcomeConfigurationAsync(
             clanId,
             userId,
             enabled,
-            welcomeText,
-            normalized,
+            normalizedText,
+            normalizedEmbed,
             cancellationToken,
             expectedVersion);
         if (version == 0)
@@ -373,8 +376,14 @@ public sealed partial class MonzeApp
         }
     }
 
-    private static WelcomeEmbedSettings NormalizeWelcomeEmbed(WelcomeEmbedSettings draft)
-        => draft with
+    private static WelcomeEmbedSettings? NormalizeWelcomeEmbed(WelcomeEmbedSettings? draft)
+    {
+        if (draft is null)
+        {
+            return null;
+        }
+
+        var normalized = draft with
         {
             Title = Limit(draft.Title, 256),
             Description = Limit(draft.Description, 4_000),
@@ -390,6 +399,9 @@ public sealed partial class MonzeApp
             FieldName = Limit(draft.FieldName, 256),
             FieldValue = Limit(draft.FieldValue, 1_024)
         };
+
+        return normalized.HasVisibleContent ? normalized : null;
+    }
 
     private static string? Limit(string? value, int max)
     {

@@ -35,7 +35,7 @@ public sealed class PostgresWelcomeRepositoryTests
                 clanId,
                 adminId,
                 true,
-                null,
+                "Chào {user}",
                 embed,
                 CancellationToken.None) > 0);
 
@@ -44,6 +44,19 @@ public sealed class PostgresWelcomeRepositoryTests
             Assert.True(settings!.Enabled);
             Assert.Equal("Chào {user}", settings.Text);
             Assert.Equal(embed, settings.Embed);
+
+            Assert.True(await repository.SetWelcomeConfigurationAsync(
+                clanId,
+                adminId,
+                true,
+                null,
+                null,
+                CancellationToken.None) > 0);
+
+            var cleared = await repository.GetWelcomeAsync(clanId, CancellationToken.None);
+            Assert.NotNull(cleared);
+            Assert.Null(cleared!.Text);
+            Assert.Null(cleared.Embed);
 
             var claims = await Task.WhenAll(
                 repository.TryClaimWelcomeAsync(clanId, memberId, CancellationToken.None),

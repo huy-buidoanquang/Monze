@@ -5,7 +5,7 @@ public sealed record WelcomeDraftTicket(
     long ClanId,
     long ChannelId,
     bool Enabled,
-    WelcomeEmbedSettings Draft,
+    WelcomeEmbedSettings? Draft,
     DateTimeOffset ExpiresAt,
     string? Text = null,
     long? ExpectedVersion = null);

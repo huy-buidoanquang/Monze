@@ -112,9 +112,15 @@ public sealed partial class MonzeBot
     private async Task<long> ReplyCommandAsync(
         ICommandContext context,
         MessageContent content,
-        bool onlyRequester = false)
+        bool onlyRequester = false,
+        IReadOnlyList<MessageMentionParams>? mentions = null)
     {
-        content = MessageFrameBudget.Fit(content);
+        content = mentions is { Count: > 0 }
+            ? MessageFrameBudget.Fit(
+                content,
+                MessageFrameBudget.ContentBytes - MessageFrameBudget.MentionBytes(mentions),
+                out _)
+            : MessageFrameBudget.Fit(content);
         var isInteractive = HasInteractiveComponents(content);
         long requestedMessageId = 0;
         ChannelMessageAckResponse response;
@@ -124,6 +130,7 @@ public sealed partial class MonzeBot
             response = await context.Channel.SendEphemeralAsync(
                 content,
                 context.Author.Id,
+                mentions: mentions,
                 messageId: requestedMessageId);
         }
         else
@@ -238,7 +245,8 @@ public sealed partial class MonzeBot
 
     private async Task<long> UpdatePrivateInteractionAsync(
         IInteractionContext context,
-        MessageContent content)
+        MessageContent content,
+        IReadOnlyList<MessageMentionParams>? mentions = null)
     {
         var messageId = context.Interaction.MessageId;
         if (messageId <= 0)
@@ -250,7 +258,15 @@ public sealed partial class MonzeBot
             return 0;
         }
 
-        var response = await context.UpdateEphemeralAsync(messageId, MessageFrameBudget.Fit(content));
+        var fitted = mentions is { Count: > 0 }
+            ? MessageFrameBudget.Fit(
+                content,
+                MessageFrameBudget.ContentBytes - MessageFrameBudget.MentionBytes(mentions),
+                out _)
+            : MessageFrameBudget.Fit(content);
+        var response = mentions is { Count: > 0 }
+            ? await context.Channel.UpdateEphemeralAsync(fitted, context.User.Id, messageId, mentions: mentions)
+            : await context.UpdateEphemeralAsync(messageId, fitted);
         var updatedMessageId = TryReadMessageId(response);
         if (updatedMessageId <= 0)
         {

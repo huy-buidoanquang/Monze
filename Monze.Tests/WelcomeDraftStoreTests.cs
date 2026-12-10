@@ -16,7 +16,7 @@ public sealed class WelcomeDraftStoreTests
         Assert.False(store.TryClaim(created.Token, 11, 20, now, out _));
         Assert.False(store.TryClaim(created.Token, 10, 21, now, out _));
         Assert.True(store.TryClaim(created.Token, 10, 20, now, out var claimed));
-        Assert.Equal("Xin chào", claimed.Draft.Title);
+        Assert.Equal("Xin chào", claimed.Draft?.Title);
         Assert.False(store.TryClaim(created.Token, 10, 20, now, out _));
 
         store.Complete(claimed);

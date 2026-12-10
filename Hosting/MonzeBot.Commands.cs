@@ -19,6 +19,7 @@ public sealed partial class MonzeBot
             context,
             ResolveMonzeCommand(context),
             () => HandleMonzeCoreAsync(
+                client,
                 context,
                 new CommandArguments(context.Args),
                 ResolveMonzeCommand(context)));
@@ -29,6 +30,7 @@ public sealed partial class MonzeBot
             context,
             module,
             () => HandleMonzeCoreAsync(
+                client,
                 context,
                 new CommandArguments(module, context.Args),
                 module));
@@ -39,11 +41,13 @@ public sealed partial class MonzeBot
             context,
             MonzeCommandNames.Help,
             () => HandleMonzeCoreAsync(
+                client,
                 context,
                 new CommandArguments(MonzeCommandNames.Help, context.Args),
                 MonzeCommandNames.Help));
 
     private async Task HandleMonzeCoreAsync(
+        SdkMezonClient client,
         ICommandContext context,
         CommandArguments args,
         string commandKey)
@@ -154,6 +158,20 @@ public sealed partial class MonzeBot
                         clanId,
                         context.Author.Id,
                         context.CancellationToken);
+                }
+
+                if (outcome.ShowWelcomePreview)
+                {
+                    var preview = await BuildWelcomePreviewAsync(
+                        client,
+                        clanId,
+                        context.Author.Id,
+                        context.Author.DisplayName,
+                        context.Author.Username,
+                        outcome,
+                        context.CancellationToken);
+                    await ReplyCommandAsync(context, preview.Content, mentions: preview.Mentions);
+                    return;
                 }
 
                 await ReplyCommandAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions), IsNotice(outcome));

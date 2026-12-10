@@ -47,7 +47,7 @@ public sealed class WelcomeFormTests
             .Where(static field => field.Input is InputMessageComponent)
             .ToArray();
 
-        Assert.Equal(13, inputs.Length);
+        Assert.Equal(14, inputs.Length);
         Assert.All(inputs, static field => Assert.NotEqual(field.Value, ((InputMessageComponent)field.Input!).Placeholder));
     }
 
@@ -87,6 +87,57 @@ public sealed class WelcomeFormTests
         Assert.Empty(content.Embeds![0].Fields ?? []);
         Assert.Equal(["Chỉnh sửa", "Lưu", "Đóng"], buttons.Select(static button => button.Label));
         Assert.Equal((int)MessageButtonStyle.Secondary, buttons.Single(static button => button.Id == MonzeButtonId.HelpClose).Style);
+    }
+
+    [Fact]
+    public void Welcome_setup_includes_plain_message_input_and_leaves_optional_embed_blank()
+    {
+        var form = MonzeMessageBuilder.WelcomeSettings(new WelcomeSettings(true, "Chào {user}", 1), WelcomeSetupSection.General);
+        var fields = form.Embeds![0].Fields!;
+        var messageInput = Assert.IsType<InputMessageComponent>(fields.Single(static f => f.Input is InputMessageComponent { Id: MonzeButtonId.WelcomeMessage }).Input);
+        var titleInput = Assert.IsType<InputMessageComponent>(fields.Single(static f => f.Input is InputMessageComponent { Id: MonzeButtonId.WelcomeTitle }).Input);
+
+        Assert.Equal("Chào {user}", messageInput.DefaultValue);
+        Assert.Null(titleInput.DefaultValue);
+    }
+
+    [Fact]
+    public void Welcome_preview_handles_plain_text_only_embed_only_and_default_fallback()
+    {
+        var textOnly = MonzeMessageBuilder.WelcomePreview(null, Options, "T1", "Chào {user}");
+        Assert.Equal("Chào {user}", textOnly.Text);
+        Assert.True(textOnly.Embeds is null || textOnly.Embeds.Count == 0);
+        Assert.Equal(["Chỉnh sửa", "Lưu", "Đóng"], Buttons(textOnly).Select(static b => b.Label));
+
+        var embedOnly = MonzeMessageBuilder.WelcomePreview(new WelcomeEmbedSettings(Title: "Chỉ thẻ"), Options, "T2", null);
+        Assert.Null(embedOnly.Text);
+        Assert.Equal("Chỉ thẻ", Assert.Single(embedOnly.Embeds!).Title);
+
+        var fallback = MonzeMessageBuilder.WelcomePreview(null, Options, "T3", null);
+        Assert.Equal(MonzeMessages.DefaultWelcomeText, fallback.Text);
+        Assert.True(fallback.Embeds is null || fallback.Embeds.Count == 0);
+    }
+
+    [Fact]
+    public void Preview_buttons_preserve_hashtags_from_rendered_welcome()
+    {
+        var rendered = WelcomeMessageRenderer.Render(
+            new WelcomeSettings(true, "Chào {user} vào {channel:rules}", 1),
+            42,
+            "Alice",
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["rules"] = (99, "rules")
+            });
+
+        var withButtons = MonzeMessageBuilder.WithWelcomePreviewButtons(rendered.Content, "TOK");
+
+        Assert.Equal("Chào @Alice vào #rules", withButtons.Text);
+        Assert.Equal("99", Assert.Single(withButtons.Hashtags!).ChannelId);
+        Assert.True(withButtons.Embeds is null || withButtons.Embeds.Count == 0);
+        Assert.Contains(Buttons(withButtons), static b => b.Id == MonzeButtonId.WelcomeSaveFor("TOK"));
     }
 
     [Fact]

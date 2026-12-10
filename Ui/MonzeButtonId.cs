@@ -25,6 +25,7 @@ public static class MonzeButtonId
     public const string WelcomeImages = "monze_welcome_images";
     public const string WelcomeAuthorSection = "monze_welcome_author_section";
     public const string WelcomeAdvanced = "monze_welcome_advanced";
+    public const string WelcomeMessage = "monze_welcome_message";
     public const string WelcomeTitle = "monze_welcome_title";
     public const string WelcomeDescription = "monze_welcome_description";
     public const string WelcomeUrl = "monze_welcome_url";

@@ -62,13 +62,19 @@ public sealed class G05WelcomeFormRoundTripProperties
                 var shown = Inputs(form);
                 var extra = Submit(shown, choice ? "on" : "off", encoding);
                 var parsed = MonzeWelcomeFormParser.ReadEmbed(extra, current);
-                var draft = embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
+                var parsedMessage = MonzeWelcomeFormParser.ReadMessage(extra, current);
+                var draft = embed ?? new WelcomeEmbedSettings();
                 var tags = new Dictionary<string, string>
                 {
                     ["section"] = section.ToString(),
                     ["encoding"] = encoding,
                     ["embed"] = embed is null ? "none" : "saved"
                 };
+                if (Normalize(parsedMessage) != Normalize(text))
+                {
+                    return PropertyResult.Fail($"{section} {encoding}", tags, $"{MonzeButtonId.WelcomeMessage}: expected '{Normalize(text)}', got '{Normalize(parsedMessage)}'");
+                }
+
                 foreach (var (id, read) in Properties)
                 {
                     var expected = Normalize(read(draft));

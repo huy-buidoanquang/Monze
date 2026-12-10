@@ -43,11 +43,14 @@ public sealed class WelcomeAreaTests
             (quickClose, ResponseKind.Delete)));
         Assert.Contains(MonzeMessages.WelcomeEnabled, Answer(host, on));
         Assert.Contains(MonzeMessages.WelcomeMessageSaved, Answer(host, text));
-        Assert.Contains(Template, Answer(host, preview));
+        Assert.Contains("#general", Answer(host, preview));
+        Assert.Contains("@Developer", Answer(host, preview));
         Assert.Contains(MonzeMessages.WelcomeDisabled, Answer(host, off));
         Assert.Contains(MonzeButtonId.WelcomeSettings, E2EContent.Buttons(onCard));
         Assert.Contains(MonzeButtonId.WelcomeQuickPreview, E2EContent.Buttons(onCard));
-        Assert.Contains(Template, E2EContent.Visible(E2EActions.LastUpdateAfter(host, quickPreview, onCard.MessageId)));
+        var quickPreviewUpdate = E2EActions.LastUpdateAfter(host, quickPreview, onCard.MessageId);
+        Assert.Contains("#general", E2EContent.Visible(quickPreviewUpdate));
+        Assert.Contains("@Developer", E2EContent.Visible(quickPreviewUpdate));
         Assert.True(host.World.FindMessage(onCard.MessageId)!.Deleted);
         var stored = Assert.Single(await host.RowsAsync(
             "SELECT welcome_enabled, welcome_text, version FROM clan_settings WHERE clan_id = @clan;",
@@ -157,6 +160,61 @@ public sealed class WelcomeAreaTests
     }
 
     [DbFact]
+    [Req("REQ-WEL-001", "REQ-WEL-002", "REQ-WEL-003")]
+    public async Task Welcome_setup_edits_plain_message_and_message_remove_delivers_embed_only()
+    {
+        await using var host = await E2EActions.StartAsync("welcome_custom_modes");
+        var setupMark = await E2EOracles.MarkAsync(host);
+        var setup = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome setup");
+        var form = E2EActions.NewMessageAfter(host, setup, GeneralId);
+        var savePlain = await E2EActions.ClickAsync(host, GeneralId, form.MessageId, OwnerId, MonzeButtonId.WelcomeSave, Form(
+            ("monze_welcome_status", "on"),
+            ("monze_welcome_message", Template)));
+        await E2EOracles.AssertAsync(host, setupMark, ScenarioExpectation.Of(
+            (setup, ResponseKind.Ephemeral),
+            (savePlain, ResponseKind.Update)));
+
+        var plainJoin = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Welcome message sent", StringComparison.Ordinal), 1);
+        var plainSent = Assert.Single(host.Recorder.Since(plainJoin.Sequence), static action => action.Kind == SimActionKind.SendMessage);
+        var plainContent = E2EContent.Parse(plainSent);
+        Assert.Equal("Chào @New Joiner! Đọc #general và nhận @Developer.", plainContent.Text);
+        Assert.True(plainContent.Embeds is null || plainContent.Embeds.Count == 0);
+        Assert.Contains(plainSent.Mentions, static mention => mention.UserId == JoinerId);
+        Assert.Contains(plainSent.Mentions, static mention => mention.RoleId == DeveloperRoleId);
+        Assert.Contains(plainContent.Hashtags!, static tag => tag.ChannelId == GeneralId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await E2EOracles.AssertAsync(host, plainJoin, new ScenarioExpectation { OtherOutputs = 1 });
+
+        var embedMark = await E2EOracles.MarkAsync(host);
+        var setup2 = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome setup");
+        var form2 = E2EActions.NewMessageAfter(host, setup2, GeneralId);
+        var saveEmbed = await E2EActions.ClickAsync(host, GeneralId, form2.MessageId, OwnerId, MonzeButtonId.WelcomeSave, Form(
+            ("monze_welcome_status", "on"),
+            ("monze_welcome_title", "HERE WE GO")));
+        var removeMsg = await E2EActions.CommandAsync(host, GeneralId, OwnerId, "*welcome message remove");
+        await E2EOracles.AssertAsync(host, embedMark, ScenarioExpectation.Of(
+            (setup2, ResponseKind.Ephemeral),
+            (saveEmbed, ResponseKind.Update),
+            (removeMsg, ResponseKind.Ephemeral)));
+
+        await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM welcome_delivery WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", JoinerId)) == 0,
+            "claim release before embed-only rejoin");
+
+        var embedJoin = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Welcome message sent", StringComparison.Ordinal), 2);
+        var embedSent = Assert.Single(host.Recorder.Since(embedJoin.Sequence), static action => action.Kind == SimActionKind.SendMessage);
+        var embedContent = E2EContent.Parse(embedSent);
+        Assert.Null(embedContent.Text);
+        Assert.Equal("HERE WE GO", Assert.Single(embedContent.Embeds!).Title);
+        await E2EOracles.AssertAsync(host, embedJoin, new ScenarioExpectation { OtherOutputs = 1 });
+    }
+
+    [DbFact]
     [Req("REQ-WEL-003")]
     [Covers("msg:DefaultWelcomeText")]
     public async Task A_human_join_gets_one_welcome_a_bot_none_and_a_duplicated_join_one()
@@ -195,6 +253,16 @@ public sealed class WelcomeAreaTests
             new[] { JoinerId, LateJoinerId },
             (await host.RowsAsync("SELECT user_id FROM welcome_delivery WHERE clan_id = @clan ORDER BY user_id;", ("clan", ClanId)))
                 .Select(static row => (long)row[0]!));
+
+        var rejoinMark = await E2EOracles.MarkAsync(host);
+        await host.Inbound.UserRemovedAsync(ClanId, JoinerId);
+        await E2EActions.WaitUntilAsync(
+            host,
+            async () => await host.ScalarAsync<long>("SELECT count(*) FROM welcome_delivery WHERE clan_id = @clan AND user_id = @user;", ("clan", ClanId), ("user", JoinerId)) == 0,
+            "welcome delivery claim to be released on leave");
+        await host.Inbound.UserAddedAsync(ClanId, JoinerId);
+        await E2EActions.WaitForLogsAsync(host, static entry => entry.Message.StartsWith("Welcome message sent", StringComparison.Ordinal), 3);
+        await E2EOracles.AssertAsync(host, rejoinMark, new ScenarioExpectation { OtherOutputs = 1 });
     }
 
     /// <summary>extra_data as the web client sends it for embed inputs and the status radio.</summary>
