@@ -71,5 +71,39 @@ public sealed class WelcomeFeatureTests
         Assert.Equal("{role:Missing} {channel:missing}", result.Content.Text);
         Assert.Empty(result.Mentions);
         Assert.True(result.Content.Hashtags is null || result.Content.Hashtags.Count == 0);
+        Assert.True(result.Content.Embeds is null || result.Content.Embeds.Count == 0);
+    }
+
+    [Fact]
+    public void Welcome_renderer_omits_default_text_when_only_embed_is_configured()
+    {
+        var result = WelcomeMessageRenderer.Render(
+            new WelcomeSettings(true, null, 1, new WelcomeEmbedSettings(Title: "HERE WE GO", Description: "Chào {user}")),
+            42,
+            "Alice",
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>());
+
+        Assert.Null(result.Content.Text);
+        Assert.Empty(result.Mentions);
+        var embed = Assert.Single(result.Content.Embeds!);
+        Assert.Equal("HERE WE GO", embed.Title);
+        Assert.Equal("Chào @Alice", embed.Description);
+    }
+
+    [Fact]
+    public void Welcome_renderer_uses_default_text_without_embed_when_both_are_empty()
+    {
+        var result = WelcomeMessageRenderer.Render(
+            new WelcomeSettings(true, null, 1, null),
+            42,
+            "Alice",
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>(),
+            new Dictionary<string, (long Id, string Label)>());
+
+        Assert.Equal(Monze.Application.Commands.MonzeMessages.DefaultWelcomeText, result.Content.Text);
+        Assert.True(result.Content.Embeds is null || result.Content.Embeds.Count == 0);
     }
 }

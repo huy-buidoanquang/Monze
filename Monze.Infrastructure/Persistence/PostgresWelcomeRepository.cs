@@ -100,7 +100,7 @@ public sealed class PostgresWelcomeRepository : IWelcomeRepository
         long actorUserId,
         bool enabled,
         string? text,
-        WelcomeEmbedSettings embed,
+        WelcomeEmbedSettings? embed,
         CancellationToken cancellationToken,
         long? expectedVersion = null)
     {
@@ -121,7 +121,7 @@ public sealed class PostgresWelcomeRepository : IWelcomeRepository
             )
             ON CONFLICT (clan_id) DO UPDATE
             SET welcome_enabled = EXCLUDED.welcome_enabled,
-                welcome_text = COALESCE(EXCLUDED.welcome_text, clan_settings.welcome_text),
+                welcome_text = EXCLUDED.welcome_text,
                 welcome_embed = EXCLUDED.welcome_embed,
                 version = clan_settings.version + 1
             WHERE @expected IS NULL OR clan_settings.version = @expected
@@ -140,7 +140,7 @@ public sealed class PostgresWelcomeRepository : IWelcomeRepository
         });
         command.Parameters.Add(new NpgsqlParameter("embed", NpgsqlDbType.Jsonb)
         {
-            Value = JsonSerializer.Serialize(embed)
+            Value = embed is null ? DBNull.Value : JsonSerializer.Serialize(embed)
         });
         var version = await command.ExecuteScalarAsync(cancellationToken);
         return version is long value ? value : 0;

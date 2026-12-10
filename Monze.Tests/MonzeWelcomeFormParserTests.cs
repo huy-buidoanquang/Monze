@@ -47,4 +47,21 @@ public sealed class MonzeWelcomeFormParserTests
 
         Assert.Equal("Nested title", draft.Title);
     }
+
+    [Fact]
+    public void Read_message_updates_preserves_and_clears_plain_welcome_text()
+    {
+        var current = new WelcomeSettings(true, "Chào cũ", 2);
+
+        Assert.Equal(
+            "Chào {user} vào {channel:general}",
+            MonzeWelcomeFormParser.ReadMessage("""{"data":{"monze_welcome_message":{"value":"Chào {user} vào {channel:general}"}}}""", current));
+        Assert.Equal(
+            "Chào cũ",
+            MonzeWelcomeFormParser.ReadMessage("""{"data":{"monze_welcome_image":{"value":"https://example.test/a.png"}}}""", current));
+        Assert.Equal(
+            string.Empty,
+            MonzeWelcomeFormParser.ReadMessage("""{"data":{"monze_welcome_message":{"value":""}}}""", current));
+        Assert.Null(MonzeWelcomeFormParser.ReadEmbed("""{"data":{"monze_welcome_message":{"value":"Chào {user}"}}}""", current).Title);
+    }
 }

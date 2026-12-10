@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Monze.Application;
 
 public sealed record WelcomeEmbedSettings(
@@ -13,4 +15,15 @@ public sealed record WelcomeEmbedSettings(
     string? FooterText = null,
     string? FooterIconUrl = null,
     string? FieldName = null,
-    string? FieldValue = null);
+    string? FieldValue = null)
+{
+    [JsonIgnore]
+    public bool HasVisibleContent
+        => !string.IsNullOrWhiteSpace(Title)
+            || !string.IsNullOrWhiteSpace(Description)
+            || !string.IsNullOrWhiteSpace(AuthorName)
+            || !string.IsNullOrWhiteSpace(ThumbnailUrl)
+            || !string.IsNullOrWhiteSpace(ImageUrl)
+            || !string.IsNullOrWhiteSpace(FooterText)
+            || !string.IsNullOrWhiteSpace(FieldValue);
+}

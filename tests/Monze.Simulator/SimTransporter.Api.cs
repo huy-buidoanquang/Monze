@@ -143,12 +143,15 @@ public sealed partial class SimTransporter
         var draft = Read(SimOperations.ListChannelDescs, request) with { ClanId = request.ClanId, Code = request.ChannelType };
         return new ApiCall(draft, () =>
         {
+            if (request.ChannelType is not ((int)ChannelType.Channel or (int)ChannelType.Group or (int)ChannelType.Dm))
+            {
+                return ApiOutcome.Fail(draft, MezonStatusCode.InvalidArgument);
+            }
+
             var list = new ChannelDescList();
             if (request.ClanId == 0)
             {
-                // Clan 0 lists the bot's direct-message channels (DmChannelManager
-                // asks for channel type Dm); group channels are not modelled.
-                if (request.ChannelType is 0 or (int)ChannelType.Dm)
+                if (request.ChannelType == (int)ChannelType.Dm)
                 {
                     foreach (var direct in World.DirectChannels)
                     {
@@ -166,9 +169,7 @@ public sealed partial class SimTransporter
 
             foreach (var channel in World.ChannelsOf(request.ClanId))
             {
-                // Monze observed that the Channel list mode (1) also returns voice
-                // rooms (Features/Meeting/MonzeBot.VoiceRooms.cs); 0 means "all".
-                if (request.ChannelType is 0 or (int)ChannelType.Channel || channel.Type == request.ChannelType)
+                if (request.ChannelType == (int)ChannelType.Channel || channel.Type == request.ChannelType)
                 {
                     list.Channeldesc.Add(_simulator.ToDescription(channel));
                 }

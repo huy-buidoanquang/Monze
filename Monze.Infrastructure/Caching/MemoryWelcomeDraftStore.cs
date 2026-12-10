@@ -17,7 +17,7 @@ public sealed class MemoryWelcomeDraftStore : IWelcomeDraftStore
         long clanId,
         long channelId,
         bool enabled,
-        WelcomeEmbedSettings draft,
+        WelcomeEmbedSettings? draft,
         DateTimeOffset now,
         string? text = null,
         long? expectedVersion = null)

@@ -151,7 +151,7 @@ internal sealed class MonzeAppTestDependencies :
         long actorUserId,
         bool enabled,
         string? text,
-        WelcomeEmbedSettings embed,
+        WelcomeEmbedSettings? embed,
         CancellationToken cancellationToken,
         long? expectedVersion = null)
     {

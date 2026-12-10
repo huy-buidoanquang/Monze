@@ -93,12 +93,12 @@ public sealed partial class InMemoryMonzeState
         long actorUserId,
         bool enabled,
         string? text,
-        WelcomeEmbedSettings embed,
+        WelcomeEmbedSettings? embed,
         CancellationToken cancellationToken,
         long? expectedVersion = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var embedJson = JsonSerializer.Serialize(embed);
+        var embedJson = embed is null ? null : JsonSerializer.Serialize(embed);
         lock (_gate)
         {
             _settings.TryGetValue(clanId, out var row);
@@ -127,7 +127,7 @@ public sealed partial class InMemoryMonzeState
             }
 
             row.WelcomeEnabled = enabled;
-            row.WelcomeText = text ?? row.WelcomeText;
+            row.WelcomeText = text;
             row.WelcomeEmbedJson = embedJson;
             row.Version++;
             return Task.FromResult(row.Version);

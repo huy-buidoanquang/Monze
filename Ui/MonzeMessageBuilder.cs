@@ -28,7 +28,7 @@ public static partial class MonzeMessageBuilder
             return WelcomeSettings(outcome.WelcomeSettings);
         }
 
-        if (outcome.ShowWelcomePreview && outcome.WelcomeDraft is not null)
+        if (outcome.ShowWelcomePreview)
         {
             return WelcomePreview(
                 outcome.WelcomeDraft,

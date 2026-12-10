@@ -130,7 +130,7 @@ public sealed partial class MonzeBot
         RegisterPrivateButton(
             interactions,
             MonzeButtonId.WelcomeQuickPreview,
-            HandleWelcomeQuickPreviewAsync);
+            ctx => HandleWelcomeQuickPreviewAsync(client, ctx));
         RegisterPrivateButton(
             interactions,
             MonzeButtonId.WelcomeGeneral,
@@ -150,7 +150,7 @@ public sealed partial class MonzeBot
         RegisterPrivateButton(
             interactions,
             MonzeButtonId.WelcomePreview,
-            HandleWelcomePreviewAsync);
+            ctx => HandleWelcomePreviewAsync(client, ctx));
         RegisterPrivateButton(
             interactions,
             MonzeButtonId.WelcomeSave,

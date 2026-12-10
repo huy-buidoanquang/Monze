@@ -2,6 +2,7 @@ using Mezon.Net.Sdk.Interactions;
 using Monze.Application;
 using Monze.Application.Commands;
 using Monze.Ui;
+using SdkMezonClient = Mezon.Net.Sdk.MezonClient;
 
 namespace Monze;
 
@@ -73,7 +74,7 @@ public sealed partial class MonzeBot
             MonzeMessageBuilder.WelcomeSettings(current));
     }
 
-    private async Task HandleWelcomeQuickPreviewAsync(IInteractionContext context)
+    private async Task HandleWelcomeQuickPreviewAsync(SdkMezonClient client, IInteractionContext context)
     {
         if (!await EnsurePrivateInteractionAsync(context))
         {
@@ -90,6 +91,20 @@ public sealed partial class MonzeBot
             context.User.Id,
             context.CancellationToken,
             context.Channel.Id);
+        if (outcome.ShowWelcomePreview)
+        {
+            var preview = await BuildWelcomePreviewAsync(
+                client,
+                context.Channel.ClanId,
+                context.User.Id,
+                context.User.DisplayName,
+                context.User.Username,
+                outcome,
+                context.CancellationToken);
+            await UpdatePrivateInteractionAsync(context, preview.Content, preview.Mentions);
+            return;
+        }
+
         await UpdatePrivateInteractionAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
     }
 
@@ -122,15 +137,17 @@ public sealed partial class MonzeBot
             current = savedDraft;
         }
 
-        var draft = current.Embed ?? new WelcomeEmbedSettings(Title: "Chào mừng");
+        var text = current.Text;
+        var draft = current.Embed ?? new WelcomeEmbedSettings();
         var enabled = current.Enabled;
         if (context.Interaction is ButtonInteraction button)
         {
+            text = MonzeWelcomeFormParser.ReadMessage(button.ExtraData, current);
             draft = MonzeWelcomeFormParser.ReadEmbed(button.ExtraData, current);
             enabled = MonzeWelcomeFormParser.ReadEnabled(button.ExtraData, current.Enabled);
         }
 
-        current = current with { Enabled = enabled, Embed = draft };
+        current = current with { Enabled = enabled, Text = text, Embed = draft };
         _welcomeSetupDrafts.Set(key, current, _time.GetUtcNow());
         var content = MonzeMessageBuilder.WelcomeSettings(current, section);
         if (context.Message is not null)
@@ -142,7 +159,7 @@ public sealed partial class MonzeBot
         await UpdatePrivateInteractionAsync(context, content);
     }
 
-    private async Task HandleWelcomePreviewAsync(IInteractionContext context)
+    private async Task HandleWelcomePreviewAsync(SdkMezonClient client, IInteractionContext context)
     {
         if (!await EnsurePrivateInteractionAsync(context))
         {
@@ -184,11 +201,12 @@ public sealed partial class MonzeBot
             current = savedDraft;
         }
 
+        var text = MonzeWelcomeFormParser.ReadMessage(button.ExtraData, current);
         var draft = MonzeWelcomeFormParser.ReadEmbed(button.ExtraData, current);
         var enabled = MonzeWelcomeFormParser.ReadEnabled(
             button.ExtraData,
             current.Enabled);
-        current = current with { Enabled = enabled, Embed = draft };
+        current = current with { Enabled = enabled, Text = text, Embed = draft };
         _welcomeSetupDrafts.Set(key, current, _time.GetUtcNow());
         var outcome = await _app.PreviewWelcomeAsync(
             context.Channel.ClanId,
@@ -196,9 +214,17 @@ public sealed partial class MonzeBot
             enabled,
             draft,
             context.CancellationToken,
-            current.Text,
+            text,
             current.Version);
-        await UpdatePrivateInteractionAsync(context, MonzeMessageBuilder.Card(outcome, _commandOptions));
+        var preview = await BuildWelcomePreviewAsync(
+            client,
+            context.Channel.ClanId,
+            context.User.Id,
+            context.User.DisplayName,
+            context.User.Username,
+            outcome,
+            context.CancellationToken);
+        await UpdatePrivateInteractionAsync(context, preview.Content, preview.Mentions);
     }
 
     private async Task HandleWelcomeCancelAsync(IInteractionContext context)
@@ -290,8 +316,9 @@ public sealed partial class MonzeBot
         var enabled = MonzeWelcomeFormParser.ReadEnabled(
             button.ExtraData,
             current.Enabled);
+        var text = MonzeWelcomeFormParser.ReadMessage(button.ExtraData, current);
         var draft = MonzeWelcomeFormParser.ReadEmbed(button.ExtraData, current);
-        current = current with { Enabled = enabled, Embed = draft };
+        current = current with { Enabled = enabled, Text = text, Embed = draft };
         _welcomeSetupDrafts.Set(key, current, _time.GetUtcNow());
         var outcome = await _app.SaveWelcomeEmbedAsync(
             context.Channel.ClanId,
@@ -299,7 +326,7 @@ public sealed partial class MonzeBot
             enabled,
             draft,
             context.CancellationToken,
-            current.Text,
+            text,
             current.Version);
         if (outcome.Tone == MonzeTone.Ok)
         {

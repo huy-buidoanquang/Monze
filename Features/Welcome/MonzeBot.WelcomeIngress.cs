@@ -149,6 +149,22 @@ public sealed partial class MonzeBot
                         _logger.LogWarning(ex, "Roster removal update failed for clan {ClanId}.", item.ClanId);
                     }
 
+                    try
+                    {
+                        await _welcome.ReleaseWelcomeClaimAsync(
+                            item.ClanId,
+                            item.UserId,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Welcome delivery claim release failed for clan {ClanId}.", item.ClanId);
+                    }
+
                     continue;
                 }
 
@@ -249,7 +265,10 @@ public sealed partial class MonzeBot
                 {
                     var targets = await ResolveWelcomeTargetsAsync(
                         client,
-                        item,
+                        item.ClanId,
+                        item.UserId,
+                        item.DisplayName,
+                        item.Username,
                         settings,
                         cancellationToken);
                     var rendered = WelcomeMessageRenderer.Render(
@@ -338,6 +357,7 @@ public sealed partial class MonzeBot
         }
 
         var channels = await clan.LoadChannelsAsync(
+            channelType: (int)ChannelType.Channel,
             options: new RequestOptions { SocketSendTimeout = 5_000 });
         var fallback = SelectWelcomeFallbackChannel(channels);
         if (fallback.ChannelId == 0)
@@ -379,36 +399,92 @@ public sealed partial class MonzeBot
         return firstPublicText;
     }
 
+    private async Task<(Mezon.Net.Client.MessageContent Content, IReadOnlyList<MessageMentionParams> Mentions)> BuildWelcomePreviewAsync(
+        MezonClient client,
+        long clanId,
+        long userId,
+        string? displayName,
+        string? username,
+        CommandOutcome outcome,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(displayName) && string.IsNullOrWhiteSpace(username))
+        {
+            try
+            {
+                var profile = await _userProfiles.GetByIdAsync(clanId, userId, cancellationToken);
+                if (profile is not null)
+                {
+                    displayName = FirstWelcomeLabel(profile.ClanNick, profile.DisplayName, profile.Username);
+                }
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+        }
+
+        var previewSettings = new WelcomeSettings(
+            true,
+            outcome.WelcomeMessageText,
+            0,
+            outcome.WelcomeDraft);
+        var targets = await ResolveWelcomeTargetsAsync(
+            client,
+            clanId,
+            userId,
+            displayName,
+            username,
+            previewSettings,
+            cancellationToken);
+        var rendered = WelcomeMessageRenderer.Render(
+            previewSettings,
+            userId,
+            targets.NewUserLabel,
+            targets.Users,
+            targets.Roles,
+            targets.Channels);
+        var withButtons = MonzeMessageBuilder.WithWelcomePreviewButtons(
+            rendered.Content,
+            outcome.WelcomeDraftToken);
+        var fitted = MessageFrameBudget.Fit(
+            withButtons,
+            MessageFrameBudget.ContentBytes - MessageFrameBudget.MentionBytes(rendered.Mentions),
+            out var textLength);
+        var mentions = textLength is int length
+            ? rendered.Mentions.Where(mention => mention.E is not int end || end <= length).ToList()
+            : rendered.Mentions;
+        return (fitted, mentions);
+    }
+
     private async Task<(
         IReadOnlyDictionary<string, (long Id, string Label)> Users,
         IReadOnlyDictionary<string, (long Id, string Label)> Roles,
         IReadOnlyDictionary<string, (long Id, string Label)> Channels,
         string NewUserLabel)> ResolveWelcomeTargetsAsync(
         MezonClient client,
-        WelcomeIngressItem item,
+        long clanId,
+        long userId,
+        string? displayName,
+        string? username,
         WelcomeSettings settings,
         CancellationToken cancellationToken)
     {
         var users = new Dictionary<string, (long Id, string Label)>(StringComparer.OrdinalIgnoreCase);
         var roles = new Dictionary<string, (long Id, string Label)>(StringComparer.OrdinalIgnoreCase);
         var channels = new Dictionary<string, (long Id, string Label)>(StringComparer.OrdinalIgnoreCase);
-        var newUserLabel = FirstWelcomeLabel(item.DisplayName, item.Username);
+        var newUserLabel = FirstWelcomeLabel(displayName, username);
         if (!WelcomeMessageRenderer.RequiresLookup(settings))
         {
             return (users, roles, channels, newUserLabel);
         }
 
-        // Target resolution is optional: the welcome still goes out with the
-        // configured text when a lookup fails. Each lookup is isolated so one
-        // failure does not silently drop the others, and every failure is
-        // logged because an unresolved placeholder is visible to the member.
         var userPlaceholders = WelcomeMessageRenderer.ExtractUserPlaceholders(settings);
         if (userPlaceholders.Count > 0)
         {
             try
             {
                 var matchedProfiles = await _userProfiles.ListByHandlesAsync(
-                    item.ClanId,
+                    clanId,
                     userPlaceholders,
                     cancellationToken);
                 for (var i = 0; i < matchedProfiles.Count; i++)
@@ -418,7 +494,7 @@ public sealed partial class MonzeBot
                         profile.ClanNick,
                         profile.DisplayName,
                         profile.Username);
-                    if (profile.UserId == item.UserId)
+                    if (profile.UserId == userId)
                     {
                         newUserLabel = label;
                     }
@@ -438,9 +514,9 @@ public sealed partial class MonzeBot
         Mezon.Net.Sdk.Entities.Clan? clan = null;
         try
         {
-            if (!client.Clans.TryGet(item.ClanId, out clan!))
+            if (!client.Clans.TryGet(clanId, out clan!))
             {
-                clan = await client.GetClanAsync(item.ClanId, cancellationToken);
+                clan = await client.GetClanAsync(clanId, cancellationToken);
             }
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -472,6 +548,7 @@ public sealed partial class MonzeBot
             try
             {
                 var channelList = await clan.LoadChannelsAsync(
+                    channelType: (int)ChannelType.Channel,
                     options: new RequestOptions { SocketSendTimeout = 5_000 });
                 for (var i = 0; i < channelList.Channeldesc.Count; i++)
                 {
@@ -485,7 +562,7 @@ public sealed partial class MonzeBot
             }
         }
 
-        AddWelcomeTarget(users, item.UserId, newUserLabel);
+        AddWelcomeTarget(users, userId, newUserLabel);
         return (users, roles, channels, newUserLabel);
     }
 
