@@ -157,7 +157,7 @@ public sealed partial class MonzeBot
                     // Monze itself was added to a clan: register it (and its owner) now
                     // rather than at the next start-up (CAND-25).
                     _logger.LogInformation("Monze was added to a clan; refreshing the clan registry.");
-                    await RefreshClansAsync(client, cancellationToken);
+                    await RefreshJoinedClanAsync(client, item.ClanId, cancellationToken);
                     continue;
                 }
 

@@ -15,21 +15,21 @@ public sealed partial class MonzeBot
         var commands = new CommandService(_commandOptions.Prefix);
         if (_commandOptions.HasRoot)
         {
-            commands.AddCommand(_commandOptions.Root!, HandleMonzeAsync);
+            commands.AddCommand(_commandOptions.Root!, context => HandleMonzeAsync(client, context));
         }
         else
         {
-            commands.AddCommand(MonzeCommandNames.Help, HandleDirectHelpAsync);
+            commands.AddCommand(MonzeCommandNames.Help, context => HandleDirectHelpAsync(client, context));
         }
 
         foreach (var module in MonzeCommandNames.DirectModules)
         {
             var directModule = module;
-            commands.AddCommand(directModule, context => HandleDirectMonzeAsync(context, directModule));
+            commands.AddCommand(directModule, context => HandleDirectMonzeAsync(client, context, directModule));
         }
 
-        commands.AddCommand(MonzeCommandNames.Meeting, HandleMeetingAsync);
-        commands.AddCommand(MonzeCommandNames.Summary, HandleSummaryAsync);
+        commands.AddCommand(MonzeCommandNames.Meeting, context => HandleMeetingAsync(client, context));
+        commands.AddCommand(MonzeCommandNames.Summary, context => HandleSummaryAsync(client, context));
 
         // What UseCommands does, but under the handler token and drain (RunHandlerAsync).
         client.ChannelMessageReceived += evt =>

@@ -3,12 +3,14 @@ using Microsoft.Extensions.Logging;
 using Monze.Application;
 using Monze.Application.Commands;
 using Monze.Ui;
+using SdkMezonClient = Mezon.Net.Sdk.MezonClient;
 
 namespace Monze;
 
 public sealed partial class MonzeBot
 {
     private async Task ExecuteCommandOnceAsync(
+        SdkMezonClient client,
         ICommandContext context,
         string module,
         Func<Task> handler)
@@ -29,7 +31,7 @@ public sealed partial class MonzeBot
         MonzeMetrics.CommandInflight.Add(1);
         try
         {
-            outcome = await ExecuteCommandOnceCoreAsync(context, handler);
+            outcome = await ExecuteCommandOnceCoreAsync(client, context, handler);
         }
         finally
         {
@@ -43,6 +45,7 @@ public sealed partial class MonzeBot
     }
 
     private async Task<string> ExecuteCommandOnceCoreAsync(
+        SdkMezonClient client,
         ICommandContext context,
         Func<Task> handler)
     {
@@ -51,6 +54,11 @@ public sealed partial class MonzeBot
         var messageId = context.Message.Id;
         if (clanId <= 0 || channelId <= 0 || messageId <= 0)
         {
+            if (clanId > 0)
+            {
+                await EnsureClanKnownAsync(client, clanId, context.CancellationToken);
+            }
+
             await handler();
             return MonzeCommandMetricTags.Completed;
         }
@@ -89,6 +97,7 @@ public sealed partial class MonzeBot
 
         try
         {
+            await EnsureClanKnownAsync(client, clanId, context.CancellationToken);
             await handler();
         }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)

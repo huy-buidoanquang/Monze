@@ -7,13 +7,15 @@ using Monze.Application.Commands;
 using Monze.Domain;
 using Monze.Ui;
 using System.Text;
+using SdkMezonClient = Mezon.Net.Sdk.MezonClient;
 
 namespace Monze;
 
 public sealed partial class MonzeBot
 {
-    private Task HandleMonzeAsync(ICommandContext context)
+    private Task HandleMonzeAsync(SdkMezonClient client, ICommandContext context)
         => ExecuteCommandOnceAsync(
+            client,
             context,
             ResolveMonzeCommand(context),
             () => HandleMonzeCoreAsync(
@@ -21,8 +23,9 @@ public sealed partial class MonzeBot
                 new CommandArguments(context.Args),
                 ResolveMonzeCommand(context)));
 
-    private Task HandleDirectMonzeAsync(ICommandContext context, string module)
+    private Task HandleDirectMonzeAsync(SdkMezonClient client, ICommandContext context, string module)
         => ExecuteCommandOnceAsync(
+            client,
             context,
             module,
             () => HandleMonzeCoreAsync(
@@ -30,8 +33,9 @@ public sealed partial class MonzeBot
                 new CommandArguments(module, context.Args),
                 module));
 
-    private Task HandleDirectHelpAsync(ICommandContext context)
+    private Task HandleDirectHelpAsync(SdkMezonClient client, ICommandContext context)
         => ExecuteCommandOnceAsync(
+            client,
             context,
             MonzeCommandNames.Help,
             () => HandleMonzeCoreAsync(
