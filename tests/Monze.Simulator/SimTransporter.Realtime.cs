@@ -72,10 +72,12 @@ public sealed partial class SimTransporter
     {
         var status = fault?.Kind == SimFaultKind.Error
             ? fault.Code
-            : World.FindClan(join.ClanId) is null
-                ? MezonStatusCode.NotFound
-                : World.IsMember(join.ClanId, BotId) ? MezonStatusCode.Ok : MezonStatusCode.PermissionDenied;
-        if (status == MezonStatusCode.Ok)
+            : join.ClanId == 0
+                ? MezonStatusCode.Ok
+                : World.FindClan(join.ClanId) is null
+                    ? MezonStatusCode.NotFound
+                    : World.IsMember(join.ClanId, BotId) ? MezonStatusCode.Ok : MezonStatusCode.PermissionDenied;
+        if (status == MezonStatusCode.Ok && join.ClanId != 0)
         {
             connection.JoinedClans.TryAdd(join.ClanId, 0);
         }
